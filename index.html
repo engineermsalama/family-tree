@@ -4085,6 +4085,7 @@ var qrcode = function() {
       try { paintMemberName_(); var _nm = localStorage.getItem("khalil_member_name") || ""; if (_nm && !window.__welcomed) { window.__welcomed = 1; showToast("أهلاً " + _nm); } } catch (e) {}
       if (data.ok && Array.isArray(data.members)) {
         members = sanitizeMembers(data.members); familyReady = true; hideFamilyLoading_(); try { applyFamily_(currentFamily); } catch (e) {}
+        try { if (!window.__goSubmitDone && /[?&]go=submit/.test(location.search)) { window.__goSubmitDone = 1; setTimeout(function () { try { switchView('submit'); } catch (e2) {} }, 500); } } catch (e3) {}
         if (typeof data.hideContacts === 'boolean') hideContacts = data.hideContacts;
         saveState();
         initUI();
@@ -8314,10 +8315,11 @@ var qrcode = function() {
     } catch (e) {}
     if (!list.length) { list = []; }
     var _ownerView = (window.OWNER_ONLY_NEW_FAMILY === false) || (window.viewerOwner === true);
-    const addCard = _ownerView ? ('<button type="button" class="family-add" onclick="openNewFamilyPage()">' +
+    const addMine = '<button type="button" class="family-add" onclick="addMyData_()"><span class="fa-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span><span class="fc-body"><span class="fa-name">أضف بياناتك</span><span class="fa-meta">سجّل نفسك أو فرد من عيلتك — بيتعرض بعد المراجعة</span></span></button>';
+    const addNew = _ownerView ? ('<button type="button" class="family-add" onclick="openNewFamilyPage()">' +
       '<span class="fa-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span>' +
-      '<span class="fc-body"><span class="fa-name">عائلة تانية</span><span class="fa-meta">اعمل شجرة عائلتك في دقيقتين</span></span></button>')
-      : '<button type="button" class="family-add" onclick="switchView(\'submit\')"><span class="fa-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span><span class="fc-body"><span class="fa-name">أضف بياناتك</span><span class="fa-meta">ضيف فرد من عيلتك — بيتعرض بعد المراجعة</span></span></button>';
+      '<span class="fc-body"><span class="fa-name">أضف عيلة جديدة</span><span class="fa-meta">اعمل شجرة عائلتك في دقيقتين</span></span></button>') : '';
+    const addCard = addMine + addNew;
     const html = (list.length ? list.map(function (f) {
       return '<button type="button" class="family-card" onclick="enterFamily(\'' + safeId(f.slug) + '\')">' +
         '<span class="fc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tree"/></svg></span>' +
@@ -8345,6 +8347,13 @@ var qrcode = function() {
     if (home) home.classList.add('active');
     try { reloadFamilies(); } catch (e) {}
   }
+  function addMyData_() {
+    try { if (typeof members !== 'undefined' && members && members.length) { switchView('submit'); return; } } catch (e) {}
+    var slug = familySlug_() || 'khalil';
+    var url = familyUrl_(slug);
+    if (url) navTop_(url + (url.indexOf('?') >= 0 ? '&' : '?') + 'go=submit');
+  }
+
   function enterFamily(slug) {
     const url = familyUrl_(slug);
     if (url) navTop_(url);
