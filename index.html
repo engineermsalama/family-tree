@@ -4343,7 +4343,7 @@ var qrcode = function() {
   window.viewerOwner = false;
   async function ensureOwnerAdmin_() {
     try {
-      if (adminToken) return;
+      if (adminToken) { try { window.adminToken = adminToken; } catch (e) {} return; }
       var _mt = ""; try { _mt = String(localStorage.getItem("khalil_member_token") || ""); } catch (e) {}
       if (!_mt) return;
       var r = await apiPost({ action: "owner_admin_token", token: _mt });
@@ -4952,7 +4952,12 @@ var qrcode = function() {
   }
 
   function openAdminTab() {
-    if (isAdmin) { switchView('admin'); return; }
+    if (isAdmin) { switchView('admin'); try { loadAdminDataFromCloud(); } catch (e) {} return; }
+    if (window.viewerOwner) {
+      showToast("بنجهز لوحة التحكم…");
+      ensureOwnerAdmin_().then(function () { if (isAdmin) { switchView("admin"); try { loadAdminDataFromCloud(); } catch (e) {} } else { showToast("تعذر فتح لوحة التحكم — حدّث الصفحة وجرب تاني"); } }).catch(function () { showToast("تعذر فتح لوحة التحكم"); });
+      return;
+    }
     if (String(location.search || "").indexOf("admin=1") >= 0) {
       const ph = document.getElementById('adminPhoneInput');
       if (ph) ph.style.display = (familySlug_() && familySlug_() !== 'khalil') ? 'block' : 'none';
