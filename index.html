@@ -979,6 +979,7 @@
     </nav>
   </div>
 </header>
+<button id="backHomeBtn" type="button" onclick="openFamiliesPage()" aria-label="رجوع لصفحة العائلات" style="position:fixed;inset-inline-start:12px;bottom:76px;z-index:9985;display:none;align-items:center;gap:7px;padding:12px 16px;border-radius:999px;border:1.5px solid rgba(201,162,74,.9);background:#0f4d3f;color:#fff;font-family:inherit;font-weight:800;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;min-height:46px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:17px;height:17px"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>رجوع للعائلات</span></button>
 
 <div class="container">
 
@@ -4548,6 +4549,7 @@ var qrcode = function() {
     const target = document.getElementById('view-' + name);
     if (target) target.classList.add('active');
     document.querySelectorAll('[data-view="' + name + '"]').forEach(b => b.classList.add('active'));
+    try { var _bh = document.getElementById("backHomeBtn"); if (_bh) _bh.style.display = (name === "tree" && !guestMode && !homeMode) ? "inline-flex" : "none"; } catch (e) {}
     if (name === 'tree') renderTree();
     if (name === 'relation') populateRelationSelects();
     if (name === 'fullname') populateFullNameSelect();
@@ -8085,7 +8087,7 @@ var qrcode = function() {
     const addCard = _ownerView ? ('<button type="button" class="family-add" onclick="openNewFamilyPage()">' +
       '<span class="fa-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span>' +
       '<span class="fc-body"><span class="fa-name">عائلة تانية</span><span class="fa-meta">اعمل شجرة عائلتك في دقيقتين</span></span></button>')
-      : '<div class="invite-hint">لو عندك بيانات تضيفها للعيلة، اضغط «أضف بياناتك» من القائمة اللي فوق.</div>';
+      : '<button type="button" class="family-add" onclick="switchView(\'submit\')"><span class="fa-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span><span class="fc-body"><span class="fa-name">أضف بياناتك</span><span class="fa-meta">ضيف فرد من عيلتك — بيتعرض بعد المراجعة</span></span></button>';
     const html = (list.length ? list.map(function (f) {
       return '<button type="button" class="family-card" onclick="enterFamily(\'' + safeId(f.slug) + '\')">' +
         '<span class="fc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tree"/></svg></span>' +
