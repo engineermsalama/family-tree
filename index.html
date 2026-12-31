@@ -4703,7 +4703,7 @@ var qrcode = function() {
     if (withW) {
       base.forEach(function (mm) {
       base.forEach(function (mm) {
-        const ws = spouseMembersOf_(mm).filter(function (w) { return w && w.id !== mm.id; });
+        const ws = spouseMembersOf_(mm).filter(function (w) { return w && w.id !== mm.id && !w.parentId; });
         const seen = ws.map(function (w) { return normalizeAr(String(w.fullName || "")); });
         String(mm.spouseName || "").split(/[\n,،;؛]+/).map(function (x) { return String(x || "").trim(); }).filter(Boolean).forEach(function (nm) {
           if (seen.indexOf(normalizeAr(nm)) >= 0) return;
@@ -4772,7 +4772,7 @@ var qrcode = function() {
         svg += `<g class="cnode" data-id="${escapeHtml(String(w.id))}"${wClick}>`;
         svg += `<rect x="${wx}" y="${p.y}" width="${BW}" height="${BH}" rx="13" fill="#fdf8ea" stroke="#c9a227" stroke-width="2"${w._text ? ' stroke-dasharray="5 4"' : ''}/>`;
         svg += `<text x="${wx + BW / 2}" y="${p.y + 30}" text-anchor="middle" font-size="16" font-weight="800" fill="#5a4410" direction="rtl">${escapeHtml(getFirstName(w))}</text>`;
-        svg += `<text x="${wx + BW / 2}" y="${p.y + 48}" text-anchor="middle" font-size="11" font-weight="700" fill="#8a6d1f" direction="rtl">زوجة</text>`;
+        svg += `<text x="${wx + BW / 2}" y="${p.y + 48}" text-anchor="middle" font-size="11" font-weight="700" fill="#8a6d1f" direction="rtl">${(mm.gender === "أنثى") ? "زوج" : "زوجة"}</text>`;
         svg += `</g>`;
         svg += `</g>`;
       });
@@ -5852,14 +5852,18 @@ var qrcode = function() {
     if (!m) return;
     const showPrivate = isAdmin || !hideContacts;
     const path = getAncestorsPath(m.id);
-    const kids = getChildren(m.id);
+    const kidsByDad = getChildren(m.id);
+    const kidsByMom = members.filter(function (x) { return String(x.motherId || "") === String(m.id); });
+    const kidsSeen = {};
+    const kids = kidsByDad.concat(kidsByMom).filter(function (k) { if (kidsSeen[k.id]) return false; kidsSeen[k.id] = 1; return true; });
     const wifeOnly = !!spouseOnlyMap_()[m.id];
     const linkedWives = spouseMembersOf_(m);
     const linkedHusbands = wifeOnly ? spousesOfMe_(m.id) : [];
     let rows;
     if (wifeOnly) {
       const hus = linkedHusbands.map(function (x) { return displayNameOf_(x); }).join(' · ');
-      const herKids = linkedHusbands.length ? getChildren(linkedHusbands[0].id) : [];
+      const herKidsOwn = members.filter(function (x) { return String(x.motherId || "") === String(m.id); });
+      const herKids = herKidsOwn.length ? herKidsOwn : (linkedHusbands.length ? getChildren(linkedHusbands[0].id) : []);
       rows = [
         ['أبوها', m.fatherName || '—'],
         ['عيلتها', m.branch ? ('عيلة ' + m.branch) : '—'],
