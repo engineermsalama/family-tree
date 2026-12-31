@@ -4900,10 +4900,21 @@ var qrcode = function() {
 
   function openAdminTab() {
     if (isAdmin) { switchView('admin'); return; }
-    const ph = document.getElementById('adminPhoneInput');
-    if (ph) ph.style.display = (familySlug_() && familySlug_() !== 'khalil') ? 'block' : 'none';
-    document.getElementById('adminLoginModal').classList.add('open');
+    if (String(location.search || "").indexOf("admin=1") >= 0) {
+      const ph = document.getElementById('adminPhoneInput');
+      if (ph) ph.style.display = (familySlug_() && familySlug_() !== 'khalil') ? 'block' : 'none';
+      document.getElementById('adminLoginModal').classList.add('open');
+      return;
+    }
+    showToast("لوحة التحكم بتفتح بحساب أدمن العائلة — سجل دخول بحسابك");
+    try { if (window.__mmOpen) window.__mmOpen(1); } catch (e) {}
   }
+  window.__khalilMemberAdmin = function (t, nm) {
+    if (!t) return;
+    adminToken = t; try { window.adminToken = t; } catch (e) {} isAdmin = true; adminRole = "super"; adminName = nm || ""; adminBranch = ""; adminLoginAt = Date.now();
+    try { saveAdminSession_(); } catch (e) {}
+    try { switchView("admin"); loadAdminDataFromCloud(); } catch (e) {}
+  };
   async function openRolesTab() {
     try {
       var old = document.getElementById("rolesModal"); if (old && old.parentNode) old.parentNode.removeChild(old);
@@ -8475,11 +8486,13 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
       fld("mmIdent","الإيميل أو الموبايل","text","example@mail.com")+
       fld("mmPass","كلمة السر","password","٦ حروف أو أرقام على الأقل")+
       btn("mmIn","دخول",true)+
+      "<div id='mmForgot' style='text-align:center;margin-top:10px;font-size:14px;color:"+C.mut+";font-weight:800;cursor:pointer;text-decoration:underline'>نسيت الباسورد؟</div>"+
       "<div style='display:flex;align-items:center;gap:10px;margin:18px 0 2px'><div style='flex:1;height:1px;background:"+C.line+"'></div><div style='font-size:12.5px;color:"+C.mut+";font-weight:800'>أو</div><div style='flex:1;height:1px;background:"+C.line+"'></div></div>"+
       btn("mmGoReg","أكونت جديد — دقيقة واحدة",false)+
       "<div id='mmActLink' style='text-align:center;margin-top:16px;font-size:14px;color:"+C.green+";font-weight:800;cursor:pointer;text-decoration:underline'>معايا كود تفعيل</div>"+
       msgDiv()+"</div>";
     document.getElementById("mmIn").onclick=login;
+    var _fg=document.getElementById("mmForgot"); if(_fg) _fg.onclick=function(){ form("forgot"); };
     document.getElementById("mmGoReg").onclick=function(){ form("reg"); };
     document.getElementById("mmActLink").onclick=function(){ form("act"); };
   }
@@ -8498,11 +8511,31 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
       document.getElementById("mmBack1").onclick=render;
       return;
     }
+    if(kind==="forgot"){
+      b.innerHTML = head("استرجاع كلمة السر","اكتب الإيميل اللي سجلت بيه، وهنبعتلك كود")+
+        "<div style='padding:18px'>"+
+        fld("mmFE","الإيميل","email","example@mail.com")+
+        btn("mmFGo","ابعت الكود",true)+btn("mmFBack","رجوع",false)+msgDiv()+"</div>";
+      document.getElementById("mmFGo").onclick=forgotSend;
+      document.getElementById("mmFBack").onclick=render;
+      return;
+    }
+    if(kind==="reset"){
+      b.innerHTML = head("كلمة سر جديدة","اكتب الكود اللي وصلك وكلمة السر الجديدة")+
+        "<div style='padding:18px'>"+
+        fld("mmRE","الإيميل","email","example@mail.com")+
+        fld("mmRC","الكود","tel","000000")+
+        fld("mmRP","كلمة السر الجديدة","password","٦ حروف أو أرقام على الأقل")+
+        btn("mmRGo","تغيير ودخول",true)+btn("mmRBack","رجوع",false)+msgDiv()+"</div>";
+      document.getElementById("mmRGo").onclick=resetPass;
+      document.getElementById("mmRBack").onclick=render;
+      return;
+    }
     b.innerHTML = head("تفعيل الأكونت","اكتب الكود اللي وصلك (٦ أرقام)")+
       "<div style='padding:18px'>"+
       fld("mmIdent2","الإيميل أو الموبايل","text","example@mail.com")+
       fld("mmCode","الكود","tel","000000")+
-      fld("mmPass3","كلمة سر جديدة (لو بتفعل أول مرة)","password","اتركها فاضية لو عندك كلمة سر")+
+
       btn("mmAct","تفعيل ودخول",true)+
       btn("mmBack2","رجوع",false)+msgDiv()+"</div>";
     document.getElementById("mmAct").onclick=activate;
@@ -8522,7 +8555,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     say("بعتنالك كود على "+em+" — لو ملقيتوش بص في الـ Spam.");
   }
   async function activate(){
-    var id=(document.getElementById("mmIdent2").value||"").trim(), c=digits(document.getElementById("mmCode").value), p=(document.getElementById("mmPass3").value||"");
+    var id=(document.getElementById("mmIdent2").value||"").trim(), c=digits(document.getElementById("mmCode").value), p="";
     if(!id) return say("اكتب الإيميل أو الموبايل",1);
     if(c.length!==6) return say("الكود ٦ أرقام — اكتبه كامل",1);
     busy(1,"mmAct"); say("بنتأكد من الكود…");
@@ -8531,7 +8564,33 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     var r=await api(payload);
     busy(0,"mmAct");
     if(!r||!r.ok) return say((r&&r.error)||"الكود غلط، جرب تاني",1);
+    try{ if(r.adminToken && window.__khalilMemberAdmin) window.__khalilMemberAdmin(r.adminToken,(r.account&&r.account.name)||""); }catch(e){}
     setTok(r.token||""); await refresh(); if (r && r.pendingApproval) { say("الأكونت اتفعل — بس لسه مستني موافقة أدمن العائلة. مش هتشوف الشجرة غير بعد الموافقة."); return; } say("الأكونت اتفعل — أهلاً بيك"); goHome_();
+  }
+  async function forgotSend(){
+    var em=(document.getElementById("mmFE").value||"").trim();
+    if(!isMail(em)) return say("اكتب إيميل صح، زي example@mail.com",1);
+    busy(1,"mmFGo"); say("بنبعت الكود…");
+    var r=await api({action:"member_forgot",email:em});
+    busy(0,"mmFGo");
+    if(!r||!r.ok) return say((r&&r.error)||"تعذر إرسال الكود، جرب تاني",1);
+    form("reset"); try{ document.getElementById("mmRE").value=em; }catch(e){}
+    say("لو الإيميل ده معمول بيه أكونت، الكود وصلك — بص في الـ Spam كمان.");
+  }
+  async function resetPass(){
+    var em=(document.getElementById("mmRE").value||"").trim(), c=digits(document.getElementById("mmRC").value), p=(document.getElementById("mmRP").value||"");
+    if(!isMail(em)) return say("اكتب إيميل صح",1);
+    if(c.length!==6) return say("الكود ٦ أرقام — اكتبه كامل",1);
+    if(p.length<6) return say("كلمة السر لازم ٦ حروف أو أرقام على الأقل",1);
+    busy(1,"mmRGo"); say("بنغيّر كلمة السر…");
+    var dg=await sha("khalil_member_2026_"+p);
+    var r=await api({action:"member_reset",email:em,code:c,digest:dg});
+    if(!r||!r.ok){ busy(0,"mmRGo"); return say((r&&r.error)||"الكود غلط، جرب تاني",1); }
+    var r2=await api({action:"member_login",ident:em,digest:dg});
+    busy(0,"mmRGo");
+    if(!r2||!r2.ok) return say("اتغيرت كلمة السر — سجل دخول بكلمة السر الجديدة",1);
+    try{ if(r2.adminToken && window.__khalilMemberAdmin) window.__khalilMemberAdmin(r2.adminToken,(r2.account&&r2.account.name)||""); }catch(e){}
+    setTok(r2.token||""); await refresh(); say("تم — دخلت بكلمة السر الجديدة");
   }
   async function login(){
     var id=(document.getElementById("mmIdent").value||"").trim(), p=(document.getElementById("mmPass").value||"");
@@ -8543,6 +8602,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     var r=await api(_pl);
     busy(0,"mmIn");
     if(!r||!r.ok){ if(r&&r.needActivation){ form("act"); try{ document.getElementById("mmIdent2").value=id; }catch(e){} return say("الأكونت محتاج تفعيل — اكتب الكود اللي وصلك",1); } return say((r&&r.error)||"تعذر الدخول، جرب تاني",1); }
+    try{ if(r.adminToken && window.__khalilMemberAdmin) window.__khalilMemberAdmin(r.adminToken,(r.account&&r.account.name)||""); }catch(e){}
     setTok(r.token||""); await refresh(); if (r && r.pendingApproval) { say("حسابك مستني موافقة أدمن العائلة — مش هتشوف الشجرة غير بعد الموافقة."); return; } say("دخلت بنجاح");
     try { if (_famSlug && _famSlug !== "khalil") { var _u=(typeof STATIC_HOST==="string"&&STATIC_HOST==="1")?(location.origin+location.pathname):((typeof API_URL==="string"&&API_URL)?API_URL.split("?")[0]:location.pathname); location.href=_u+"?f="+encodeURIComponent(_famSlug); return; } } catch(e) {}
     goHome_();
@@ -8733,7 +8793,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
   }
 
   async function dashboard(box) {
-    const r = await send({ action: 'panel_status', token: atok() });
+    const r = await send({ action: 'panel_status', token: (atok() || (window.adminToken || '')), mt: mtok() });
     if (!r || !r.ok) { box.appendChild(el('p', (r && r.error) || 'تعذر التحميل')); return; }
     box.appendChild(el('p', 'الأفراد: ' + r.total + ' — الأحياء: ' + r.alive + ' — من غير أكونت: ' + r.noAccount.length, 'font-weight:800'));
     const p = section(box, 'أكونتات مستنية الربط (' + r.pending.length + ')', r.pending.length > 0);
@@ -8746,7 +8806,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
       p.appendChild(sel);
       button(p, 'ربط وموافقة', async function () {
         if (!sel.value) return alert('اختار الاسم');
-        if (say(await send({ action: 'panel_link', token: atok(), accId: acc.accId, memberId: sel.value }), 'اتربط')) open();
+        if (say(await send({ action: 'panel_link', token: (atok() || (window.adminToken || '')), mt: mtok(), accId: acc.accId, memberId: sel.value }), 'اتربط')) open();
       });
     });
     const u = section(box, 'مسجلين من غير ربط (' + ((r.unlinked || []).length) + ')', (r.unlinked || []).length > 0);
@@ -8760,11 +8820,30 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     });
     r.noAccount.forEach(function (m) { n.appendChild(el('div', m.name + ' — ' + m.branch, 'padding:4px 0;border-bottom:1px solid #eee')); });
 
+    const sup = section(box, 'المشرفين (مشرف لكل فرع) (' + ((r.people || []).length) + ')', false);
+    if (r.meIsBranch) sup.appendChild(el('p', 'إنت مشرف فرع — مش من صلاحياتك تعيين مشرفين.', 'color:#666'));
+    (r.people || []).forEach(function (acc) {
+      if (String(acc.accId) === String(r.me || '')) return;
+      const isSup = acc.role === 'branch';
+      sup.appendChild(el('div', acc.name + (isSup ? (' — مشرف: ' + (acc.branch || '—')) : ' — عضو عادي'), 'margin-top:10px;font-weight:700'));
+      if (r.meIsBranch) return;
+      const sel = el('select', '', 'width:100%;padding:10px;margin:4px 0;font:inherit');
+      sel.appendChild(new Option('اختار الفرع', ''));
+      (r.branches || []).forEach(function (b) { sel.appendChild(new Option(String(b), String(b))); });
+      sel.value = isSup ? (acc.branch || '') : '';
+      sup.appendChild(sel);
+      button(sup, isSup ? 'شيل صفة المشرف' : 'خليه مشرف على الفرع', async function () {
+        if (!isSup && !sel.value) return alert('اختار الفرع الأول');
+        const res = await send({ action: 'account_role_set', token: (atok() || (window.adminToken || '')), mt: mtok(), mt: mtok(), accId: acc.accId, role: isSup ? '' : 'branch', scope: isSup ? '' : sel.value });
+        if (say(res, 'اتحفظ')) open();
+      });
+    });
+
     const c = section(box, 'غيّر كلمة سر الأدمن');
     const o = input(c, 'القديمة'), a = input(c, 'الجديدة'), b = input(c, 'أكد الجديدة');
     button(c, 'حفظ', async function () {
       const v = newPass(a, b); if (!v) return;
-      const res = await send({ action: 'panel_admin_pass', token: atok(), oldDigest: await adminDigest(o.value), newDigest: await adminDigest(v), newMemberDigest: await sha256Hex(MSALT + v) });
+      const res = await send({ action: 'panel_admin_pass', token: (atok() || (window.adminToken || '')), mt: mtok(), oldDigest: await adminDigest(o.value), newDigest: await adminDigest(v), newMemberDigest: await sha256Hex(MSALT + v) });
       if (say(res, 'اتغيرت')) open();
     });
   }
