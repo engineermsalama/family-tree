@@ -8585,7 +8585,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     busy(1,"mmRGo"); say("بنغيّر كلمة السر…");
     var dg=await sha("khalil_member_2026_"+p);
     var r=await api({action:"member_reset",email:em,code:c,digest:dg});
-    if(!r||!r.ok){ busy(0,"mmRGo"); return say((r&&r.error)||"الكود غلط، جرب تاني",1); }
+    if(!r||!r.ok){ busy(0,"mmRGo"); var _rc=document.getElementById("mmRC"); if(_rc&&r&&/مستخدم|انتهت/.test(r.error||"")) _rc.value=""; return say((r&&r.error)||"الكود غلط، جرب تاني",1); }
     var r2=await api({action:"member_login",ident:em,digest:dg});
     busy(0,"mmRGo");
     if(!r2||!r2.ok) return say("اتغيرت كلمة السر — سجل دخول بكلمة السر الجديدة",1);
