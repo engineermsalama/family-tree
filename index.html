@@ -6220,8 +6220,8 @@ var qrcode = function() {
       return list;
     };
     if (lType === 'أم') {
-      const mothers = keepCur(members.filter(function (mm) { return isPickable_(mm) && mm.gender === 'أنثى' && (!fb || mm.branch === fb); }));
-      let opts2 = '<option value="">-- اختر الأم المسجلة --</option>';
+      const mothers = keepCur(members.filter(function (mm) { return isPickable_(mm) && mm.gender === 'أنثى'; }));
+      let opts2 = members.length ? '<option value="">-- اختر الأم المسجلة --</option>' : '<option value="">… بنجيب بيانات العيلة</option>';
       mothers.forEach(function (mm) { opts2 += '<option value="' + safeId(mm.id) + '">' + escapeHtml(mm.fullName) + ' (' + escapeHtml(mm.branch) + ')</option>'; });
       opts2 += '<option value="__manual__">✎ مش موجودة — هكتب اسمها</option>';
       sel.innerHTML = opts2;
@@ -6229,13 +6229,21 @@ var qrcode = function() {
       else if (cur && mothers.some(function (mm) { return String(mm.id) === String(cur); })) { sel.value = cur; }
       else { sel.value = ''; }
     } else {
-      const list = keepCur(members.filter(function (mm) { return isPickable_(mm) && ((lType === 'والد' || lType === 'والدة') || mm.gender === 'ذكر') && (!fb || mm.branch === fb); }));
-      let opts3 = '<option value="">-- غير موجود بالقائمة / لا أعرف --</option>';
+      const list = keepCur(members.filter(function (mm) { return isPickable_(mm) && ((lType === 'والد' || lType === 'والدة') || mm.gender === 'ذكر'); }));
+      let opts3 = members.length ? '<option value="">-- غير موجود بالقائمة / لا أعرف --</option>' : '<option value="">… بنجيب بيانات العيلة</option>';
       list.forEach(function (mm) { opts3 += '<option value="' + safeId(mm.id) + '">' + escapeHtml(mm.fullName) + ' (' + escapeHtml(mm.branch) + ')</option>'; });
       sel.innerHTML = opts3;
       if (cur) { sel.value = cur; }
     }
     toggleAncestorsSection();
+    if (!members.length && !window.__parentRetry) {
+      window.__parentRetry = 1;
+      var tries = 0;
+      var t = setInterval(function () {
+        tries++;
+        if (members.length || tries > 20) { clearInterval(t); window.__parentRetry = 0; try { populateParentDropdown(); } catch (e) {} }
+      }, 800);
+    }
   }
 
   let ancestorCount = 2;
