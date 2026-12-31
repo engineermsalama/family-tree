@@ -4052,7 +4052,7 @@ var qrcode = function() {
     if (!isCloudEnabled()) return;
     try {
       let data = window.__bootData_ || null; window.__bootData_ = null; if (window.__needGate_) { window.__needGate_ = false; hideFamilyLoading_(); showFamilyGate_(""); return; } if (!data) { data = await apiPost({ action: 'load' }); } if (data && data.needFamilyPass) { hideFamilyLoading_(); showFamilyGate_(""); return; } if (data && data.ok === false && data.error) { showFamilyError_(data.error); return; }
-      if (data && typeof data.viewerOwner === "boolean") { window.viewerOwner = data.viewerOwner; try { renderOwnerControls_(); } catch (e) {} }
+      if (data && typeof data.viewerOwner === "boolean") { window.viewerOwner = data.viewerOwner; try { renderOwnerControls_(); } catch (e) {} try { if (document.getElementById("view-families") && document.getElementById("view-families").classList.contains("active")) reloadFamilies(); } catch (e) {} }
       if (data.ok && Array.isArray(data.members)) {
         members = sanitizeMembers(data.members); familyReady = true; hideFamilyLoading_(); try { applyFamily_(currentFamily); } catch (e) {}
         if (typeof data.hideContacts === 'boolean') hideContacts = data.hideContacts;
@@ -4324,6 +4324,8 @@ var qrcode = function() {
   const LOGIN_SALT = 'khalil_tree_2026_';
   let isAdmin = false;
   window.viewerOwner = false;
+  // ⚠️ مفتاح رجوع سريع: خليها false عشان كرت «عائلة تانية» يرجع يظهر لكل الناس
+  window.OWNER_ONLY_NEW_FAMILY = true;
   function renderOwnerControls_() {
     try {
       if (!window.viewerOwner) return;
@@ -8079,9 +8081,11 @@ var qrcode = function() {
       if (res && res.ok && Array.isArray(res.families)) list = res.families;
     } catch (e) {}
     if (!list.length) { list = []; }
-    const addCard = '<button type="button" class="family-add" onclick="openNewFamilyPage()">' +
+    var _ownerView = (window.OWNER_ONLY_NEW_FAMILY === false) || (window.viewerOwner === true);
+    const addCard = _ownerView ? ('<button type="button" class="family-add" onclick="openNewFamilyPage()">' +
       '<span class="fa-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span>' +
-      '<span class="fc-body"><span class="fa-name">عائلة تانية</span><span class="fa-meta">اعمل شجرة عائلتك في دقيقتين</span></span></button>';
+      '<span class="fc-body"><span class="fa-name">عائلة تانية</span><span class="fa-meta">اعمل شجرة عائلتك في دقيقتين</span></span></button>')
+      : '<div class="invite-hint">لو عندك بيانات تضيفها للعيلة، اضغط «أضف بياناتك» من القائمة اللي فوق.</div>';
     const html = (list.length ? list.map(function (f) {
       return '<button type="button" class="family-card" onclick="enterFamily(\'' + safeId(f.slug) + '\')">' +
         '<span class="fc-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tree"/></svg></span>' +
@@ -8114,7 +8118,7 @@ var qrcode = function() {
     if (url) navTop_(url);
   }
 
-  function openNewFamilyPage() { try { switchView('newfamily'); } catch (e) {} }
+  function openNewFamilyPage() { if (window.OWNER_ONLY_NEW_FAMILY !== false && window.viewerOwner !== true) { try { showToast('إنشاء عائلة جديدة متاح لأدمن العيلة بس'); } catch (e) {} return; } try { switchView('newfamily'); } catch (e) {} }
   function openFamiliesPage() { try { switchView('home'); try { reloadFamilies(); } catch (e2) {} } catch (e) {} }
   function openAddFamily() {
     ['afName', 'afAdmin', 'afPhone', 'afEmail', 'afPass', 'afPass2', 'afFamPass'].forEach(function (id) {
