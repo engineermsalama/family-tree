@@ -4001,6 +4001,7 @@ var qrcode = function() {
   const GUEST_MODE = (new URLSearchParams(location.search).get('guest')==='1') ? '1' : '';
   const SUPER_MODE = (new URLSearchParams(location.search).get('super')==='1') ? '1' : '';
   const INVITE_ID = ((new URLSearchParams(location.search).get('inv')||'').replace(/[^A-Za-z0-9_\-]/g,'')).slice(0,60);
+  const STATIC_HOST = '1';
   let adminToken = '';
   let approveTargetReqId = '';
   let adminLoginAt = 0;
@@ -6865,7 +6866,7 @@ var qrcode = function() {
   }
 
   function siteUrl_() {
-    const base = (typeof API_URL === 'string' && API_URL) ? API_URL : location.href;
+    const base = (typeof STATIC_HOST === 'string' && STATIC_HOST === '1') ? (location.origin + location.pathname) : ((typeof API_URL === 'string' && API_URL) ? API_URL : location.href);
     const s = familySlug_();
     if (s && s !== 'khalil') return base + (base.indexOf('?') > -1 ? '&' : '?') + 'f=' + encodeURIComponent(s);
     return base;
@@ -8017,7 +8018,7 @@ var qrcode = function() {
   }
   function isDefaultFamily_() { return !currentFamily || currentFamily.isDefault !== false; }
   function familyUrl_(slug) {
-    const base = (typeof API_URL === 'string' && API_URL) ? API_URL : (location.origin + location.pathname);
+    const base = (typeof STATIC_HOST === 'string' && STATIC_HOST === '1') ? (location.origin + location.pathname) : ((typeof API_URL === 'string' && API_URL) ? API_URL : (location.origin + location.pathname));
     const sep = base.indexOf('?') > -1 ? '&' : '?';
     return base + (slug ? (sep + 'f=' + encodeURIComponent(slug)) : '');
   }
@@ -8071,7 +8072,7 @@ var qrcode = function() {
     try { location.href = url; } catch (e3) {}
   }
   function goHome() {
-    const base = (typeof API_URL === 'string' && API_URL) ? String(API_URL).split('?')[0] : '';
+    const base = (typeof STATIC_HOST === 'string' && STATIC_HOST === '1') ? (location.origin + location.pathname) : ((typeof API_URL === 'string' && API_URL) ? String(API_URL).split('?')[0] : '');
     if (base) { navTop_(base + '?home=1'); return; }
     homeMode = true;
     document.body.classList.add('home-mode');
@@ -8208,6 +8209,7 @@ var qrcode = function() {
     try { if (window.__mmOpen) window.__mmOpen(1); } catch (e) {}
   }
   function baseUrl_() {
+    if (typeof STATIC_HOST === 'string' && STATIC_HOST === '1') return location.origin + location.pathname;
     var b = (typeof API_URL === 'string' && API_URL) ? String(API_URL).split('?')[0] : location.pathname;
     return b;
   }
@@ -8542,7 +8544,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     busy(0,"mmIn");
     if(!r||!r.ok){ if(r&&r.needActivation){ form("act"); try{ document.getElementById("mmIdent2").value=id; }catch(e){} return say("الأكونت محتاج تفعيل — اكتب الكود اللي وصلك",1); } return say((r&&r.error)||"تعذر الدخول، جرب تاني",1); }
     setTok(r.token||""); await refresh(); if (r && r.pendingApproval) { say("حسابك مستني موافقة أدمن العائلة — مش هتشوف الشجرة غير بعد الموافقة."); return; } say("دخلت بنجاح");
-    try { if (_famSlug && _famSlug !== "khalil") { var _u=(typeof API_URL==="string"&&API_URL)?API_URL.split("?")[0]:location.pathname; location.href=_u+"?f="+encodeURIComponent(_famSlug); return; } } catch(e) {}
+    try { if (_famSlug && _famSlug !== "khalil") { var _u=(typeof STATIC_HOST==="string"&&STATIC_HOST==="1")?(location.origin+location.pathname):((typeof API_URL==="string"&&API_URL)?API_URL.split("?")[0]:location.pathname); location.href=_u+"?f="+encodeURIComponent(_famSlug); return; } } catch(e) {}
     goHome_();
   }
   window.__mmLogout = function(){ try{ logout(); }catch(e){} };
