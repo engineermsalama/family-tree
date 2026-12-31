@@ -1320,6 +1320,11 @@
             <textarea id="fSpouseName" maxlength="400" rows="2" class="form-control" placeholder="اسم واحد في كل سطر (اختياري)"></textarea>
             <div style="font-size:12px;color:var(--ink-3);margin-top:4px">لو أكتر من جوازة، اكتب كل اسم في سطر لوحده.</div>
           </div>
+          <div class="form-group" id="spouseLinkGroup">
+            <label style="color:#5a4410">اربط الزوجة بعضو موجود في الشجرة (اختياري)</label>
+            <div id="fSpousePickWrap"></div>
+            <div style="font-size:12px;color:var(--ink-3);margin-top:4px">لو الزوجة مسجلة في الشجرة اختارها من القائمة — الربط بيظهرها جنب الزوج.</div>
+          </div>
           <div class="form-group" id="childrenCountGroup" style="display:none;">
             <label>عدد الأولاد</label>
             <input type="number" id="fChildrenCount" class="form-control" min="0" max="15" value="0" oninput="renderDynamicChildrenInputs()">
@@ -1413,6 +1418,13 @@
         <button class="btn btn-outline btn-sm" type="button" onclick="openRolesTab()">إدارة الصلاحيات</button>
       </div>
       <p style="font-size:12.5px;color:var(--ink-3);margin:8px 0 0;line-height:1.8">من هنا تحدد مين يشوف ويراجع طلبات فرعه، وتقدر تشيل الصلاحية في أي وقت.</p>
+    </div>
+    <div class="card" id="accountsCard" style="border:2px solid #c9a227;background:linear-gradient(180deg,#fffdf5,#fffdf5)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <h3 class="admin-card-title" style="margin:0;color:#5a4410"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"/></svg>أكونتات الأعضاء</h3>
+        <button class="btn btn-sm" type="button" style="background:#c9a227;color:#1f2a26;font-weight:900" onclick="openMembersAccounts_()">فتح أكونتات الأعضاء</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--ink-3);margin:8px 0 0;line-height:1.8">اعمل أكونت لعضو من غير إيميل (اسم + موبايل + كلمة سر)، وشوف الأكونتات واربطها بالأعضاء.</p>
     </div>
     <div id="adminContent">
       <div class="kpi-grid" id="adminKPIs"></div>
@@ -4608,25 +4620,119 @@ var qrcode = function() {
     svg.setAttribute("height", Math.round(chartBaseH * chartScale));
   }
 
+  // ===== الزوجات: ربط بعضو موجود في الشجرة =====
+  let chartWithWives = false;
+  function setChartWives(on) {
+    chartWithWives = !!on;
+    renderChart();
+  }
+  function spouseIdsOfClient_(m) {
+    return String((m && m.spouseId) || '').split(',').map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+  }
+  function spouseMembersOf_(m) {
+    const out = [];
+    spouseIdsOfClient_(m).forEach(function (id) { const t = membersById.get(id); if (t) out.push(t); });
+    return out;
+  }
+  function spousesOfMe_(id) {
+    return members.filter(function (x) { return spouseIdsOfClient_(x).indexOf(id) >= 0; });
+  }
+  function spouseOnlyMap_() {
+    const s = {};
+    members.forEach(function (m) {
+      if (!m.parentId && !m.fatherId && !m.motherId) return;
+      spouseIdsOfClient_(m).forEach(function (id) {
+        const t = membersById.get(id);
+        if (t && !t.parentId && !t.fatherId && !t.motherId) s[id] = 1;
+      });
+    });
+    return s;
+  }
+  function lineageMembers_() {
+    const only = spouseOnlyMap_();
+    return members.filter(function (m) { return !only[m.id]; });
+  }
+  function spousePickerHtml_(id, csv) {
+    const sel = String(csv || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    const opts = members.filter(function (x) { return x.id !== 'ROOT'; })
+      .map(function (x) { return `<option value="${safeId(x.id)}">${escapeHtml(x.fullName)} (${escapeHtml(x.branch)})</option>`; }).join('');
+    return `<div style="display:flex;gap:6px;align-items:center">` +
+      `<select id="${id}Pick" class="form-control" style="flex:1">${opts}</select>` +
+      `<button type="button" class="btn btn-outline btn-sm" onclick="spouseAdd_('${id}')">أضف</button>` +
+      `</div>` +
+      `<div id="${id}Chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>` +
+      `<input type="hidden" id="${id}" value="${escapeHtml(sel.join(','))}">`;
+  }
+  function spouseRender_(id) {
+    const inp = document.getElementById(id);
+    const box = document.getElementById(id + 'Chips');
+    if (!inp || !box) return;
+    const ids = String(inp.value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    box.innerHTML = ids.map(function (mid) {
+      const t = membersById.get(mid);
+      if (!t) return '';
+      return `<span class="b-tag" style="background:#fdf8ea;color:#5a4410;border-color:#c9a227">${escapeHtml(t.fullName)} <b style="cursor:pointer;color:#b42318" onclick="spouseRemove_('${id}','${safeId(mid)}')">×</b></span>`;
+    }).join('') || '<span style="font-size:12px;color:var(--ink-3)">مفيش ربط</span>';
+  }
+  function spouseAdd_(id) {
+    const pick = document.getElementById(id + 'Pick');
+    const inp = document.getElementById(id);
+    if (!pick || !inp) return;
+    const v = String(pick.value || '');
+    if (!v) return;
+    const ids = String(inp.value || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (ids.indexOf(v) < 0) ids.push(v);
+    inp.value = ids.join(',');
+    spouseRender_(id);
+  }
+  function spouseRemove_(id, mid) {
+    const inp = document.getElementById(id);
+    if (!inp) return;
+    inp.value = String(inp.value || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x && x !== mid; }).join(',');
+    spouseRender_(id);
+  }
+
   function chartLayout_() {
+    const withW = !!chartWithWives;
+    const BW = 200, BH = 60, GX = 26, GY = 34, SP = 40;
+    const base = lineageMembers_();
     const kidsOf = {};
-    members.forEach(function (mm) { const pp = mm.parentId || ""; (kidsOf[pp] = kidsOf[pp] || []).push(mm); });
+    base.forEach(function (mm) { const pp = mm.parentId || ""; (kidsOf[pp] = kidsOf[pp] || []).push(mm); });
     Object.keys(kidsOf).forEach(function (k) { kidsOf[k] = sortByBranchOrder(kidsOf[k]); });
-    const BW = 200, BH = 60, GX = 26, GY = 34;
-    let slot = 0; const pos = {};
-    function place(id, depth) {
-      const kids = kidsOf[id] || [];
-      if (!kids.length) { pos[id] = { x: 20 + slot * (BW + GX), y: 12 + depth * (BH + GY) }; slot++; return pos[id].x; }
-      const xs = kids.map(function (k) { return place(k.id, depth + 1); });
-      const x = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
-      pos[id] = { x: x, y: 12 + depth * (BH + GY) };
-      return x;
+    const wivesOf = {};
+    if (withW) {
+      base.forEach(function (mm) {
+        const ws = spouseMembersOf_(mm).filter(function (w) { return w && w.id !== mm.id; });
+        if (ws.length) wivesOf[mm.id] = ws;
+      });
     }
-    if (!pos["ROOT"]) place("ROOT", 0);
-    const nodes = members.filter(function (mm) { return !!pos[mm.id]; });
+    const widthOf = function (id) { const n = (wivesOf[id] || []).length; return n ? BW + n * (SP + BW) : BW; };
+    const pos = {}, subW = {};
+    function measure(id) {
+      const kids = kidsOf[id] || [];
+      let kidsW = 0;
+      if (kids.length) { kidsW = -GX; kids.forEach(function (k) { kidsW += measure(k.id) + GX; }); }
+      subW[id] = Math.max(widthOf(id), kidsW);
+      return subW[id];
+    }
+    function place(id, depth, left) {
+      const kids = kidsOf[id] || [];
+      const myW = subW[id] || widthOf(id);
+      const ownW = widthOf(id);
+      if (kids.length) {
+        let kidsW = -GX;
+        kids.forEach(function (k) { kidsW += subW[k.id] + GX; });
+        let cx = left + (myW - kidsW) / 2;
+        kids.forEach(function (k) { place(k.id, depth + 1, cx); cx += subW[k.id] + GX; });
+      }
+      pos[id] = { x: left + (myW - ownW) / 2, y: 12 + depth * (BH + GY), w: ownW };
+    }
+    measure("ROOT");
+    if (subW["ROOT"]) place("ROOT", 0, 20);
+    const nodes = base.filter(function (mm) { return !!pos[mm.id]; });
     let maxX = 0, maxY = 0;
-    nodes.forEach(function (mm) { maxX = Math.max(maxX, pos[mm.id].x); maxY = Math.max(maxY, pos[mm.id].y); });
-    return { pos: pos, nodes: nodes, BW: BW, BH: BH, GX: GX, GY: GY, W: maxX + BW + 44, H: maxY + BH + 26 };
+    nodes.forEach(function (mm) { maxX = Math.max(maxX, pos[mm.id].x + pos[mm.id].w); maxY = Math.max(maxY, pos[mm.id].y); });
+    return { pos: pos, nodes: nodes, BW: BW, BH: BH, GX: GX, GY: GY, W: maxX + 44, H: maxY + BH + 26, wives: wivesOf, SP: SP };
   }
 
   function renderChart() {
@@ -4635,12 +4741,31 @@ var qrcode = function() {
     const L = chartLayout_();
     const pos = L.pos, nodes = L.nodes, BW = L.BW, BH = L.BH;
     const W = L.W, H = L.H;
+    const SP = L.SP || 40;
+    const wivesMap = L.wives || {};
     let svg = `<svg id="chartSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">`;
     nodes.forEach(function (mm) {
       if (!pos[mm.parentId]) return;
       const a = pos[mm.parentId], b = pos[mm.id];
       const x1 = a.x + BW / 2, y1 = a.y + BH, x2 = b.x + BW / 2, y2 = b.y, mid = (y1 + y2) / 2;
       svg += `<path d="M${x1} ${y1} V${mid} H${x2} V${y2}" fill="none" stroke="#c9a227" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    });
+    nodes.forEach(function (mm) {
+      const p = pos[mm.id];
+      const ws = wivesMap[mm.id] || [];
+      ws.forEach(function (w, i) {
+        const wx = p.x + BW + SP + i * (BW + SP);
+        const cy = p.y + BH / 2;
+        svg += `<path d="M${p.x + BW} ${cy} H${wx}" fill="none" stroke="#c9a227" stroke-width="2"/>`;
+        svg += `<circle cx="${p.x + BW + 14}" cy="${cy - 6}" r="6" fill="none" stroke="#c9a227" stroke-width="2"/>`;
+        svg += `<circle cx="${p.x + BW + 22}" cy="${cy - 6}" r="6" fill="none" stroke="#c9a227" stroke-width="2"/>`;
+        svg += `<text x="${p.x + BW + 18}" y="${cy + 14}" text-anchor="middle" font-size="10" font-weight="800" fill="#8a6d1f" direction="rtl">زواج</text>`;
+        svg += `<g class="cnode" data-id="${escapeHtml(String(w.id))}" onclick="openProfile(this.dataset.id)" style="cursor:pointer">`;
+        svg += `<rect x="${wx}" y="${p.y}" width="${BW}" height="${BH}" rx="13" fill="#fdf8ea" stroke="#c9a227" stroke-width="2"/>`;
+        svg += `<text x="${wx + BW / 2}" y="${p.y + 30}" text-anchor="middle" font-size="16" font-weight="800" fill="#5a4410" direction="rtl">${escapeHtml(getFirstName(w))}</text>`;
+        svg += `<text x="${wx + BW / 2}" y="${p.y + 48}" text-anchor="middle" font-size="11" font-weight="700" fill="#8a6d1f" direction="rtl">زوجة</text>`;
+        svg += `</g>`;
+      });
     });
     nodes.forEach(function (mm) {
       const p = pos[mm.id];
@@ -4656,7 +4781,12 @@ var qrcode = function() {
       svg += `</g>`;
     });
     svg += "</svg>";
-    cont.innerHTML = `<style>@media print{#chartScroll{overflow:visible !important;max-height:none !important;border:0 !important}.chart-tools{display:none !important}}</style><div class="chart-tools" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="btn btn-outline btn-sm" onclick="chartZoom(1.25)">تكبير +</button><button class="btn btn-outline btn-sm" onclick="chartZoom(0.8)">تصغير −</button><button class="btn btn-outline btn-sm" onclick="chartZoom(0)">ملء العرض</button><button class="btn btn-primary btn-sm" onclick="shareChartImage_()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share"/></svg>شير المخطط</button><button class="btn btn-outline btn-sm" onclick="shareChartPdf_()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg>PDF</button><button class="btn btn-outline btn-sm" onclick="window.print()">طباعة</button></div><div id="chartScroll" style="overflow:auto;-webkit-overflow-scrolling:touch;max-height:72vh;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)">${svg}</div>`;
+    const wivesOn = !!chartWithWives;
+    const tg = `<div style="display:inline-flex;border:1.5px solid #c9a227;border-radius:10px;overflow:hidden;margin-left:auto">` +
+      `<button class="btn btn-sm" style="border-radius:0;${wivesOn ? 'background:#fff;color:#5a4410' : 'background:#c9a227;color:#1f2a26;font-weight:900'}" onclick="setChartWives(false)">من غير زوجات</button>` +
+      `<button class="btn btn-sm" style="border-radius:0;${wivesOn ? 'background:#c9a227;color:#1f2a26;font-weight:900' : 'background:#fff;color:#5a4410'}" onclick="setChartWives(true)">بالزوجات</button>` +
+      `</div>`;
+    cont.innerHTML = `<style>@media print{#chartScroll{overflow:visible !important;max-height:none !important;border:0 !important}.chart-tools{display:none !important}}</style><div class="chart-tools" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><button class="btn btn-outline btn-sm" onclick="chartZoom(1.25)">تكبير +</button><button class="btn btn-outline btn-sm" onclick="chartZoom(0.8)">تصغير −</button><button class="btn btn-outline btn-sm" onclick="chartZoom(0)">ملء العرض</button>${tg}<button class="btn btn-primary btn-sm" onclick="shareChartImage_()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-share"/></svg>شير المخطط</button><button class="btn btn-outline btn-sm" onclick="shareChartPdf_()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-download"/></svg>PDF</button><button class="btn btn-outline btn-sm" onclick="window.print()">طباعة</button></div>${wivesOn ? '<div style="font-size:12px;color:#8a6d1f;background:#fdf8ea;border:1px solid #e8d9a8;border-radius:10px;padding:8px 10px;margin-bottom:8px">الزوجات معروضين للعرض بس — مش عقد نسب، ومش محسوبين في عدد الأفراد ولا الأجيال.</div>' : ''}<div id="chartScroll" style="overflow:auto;-webkit-overflow-scrolling:touch;max-height:72vh;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--card)">${svg}</div>`;
     const sc = document.getElementById("chartScroll");
     if (sc) sc.style.direction = "ltr";
     chartBaseW = 0; chartBaseH = 0; chartScale = 1;
@@ -4949,6 +5079,11 @@ var qrcode = function() {
     if (mcb) mcb.classList.toggle("active-mode", mode === "chart");
     document.getElementById('modeListBtn').classList.toggle('active-mode', mode === 'list');
     renderTree();
+  }
+
+  function openMembersAccounts_() {
+    try { if (window.__khalilAccountsOpen) { window.__khalilAccountsOpen(); return; } } catch (e) {}
+    showToast('جرب تحديث الصفحة عشان تفتح أكونتات الأعضاء');
   }
 
   function openAdminTab() {
@@ -5374,7 +5509,7 @@ var qrcode = function() {
     }
 
     const groups = BRANCHES.map(function (b) {
-      const list = members.filter(m => m.branch === b.id);
+      const list = lineageMembers_().filter(m => m.branch === b.id);
       return `<div class="branch-group">` +
         `<div class="branch-group-head"><span class="branch-group-name">${escapeHtml(b.id)}</span><span class="branch-group-count">${escapeHtml(list.length)} ${list.length === 1 ? 'عضو' : 'أعضاء'}</span></div>` +
         `<div class="branch-group-body">${renderBranchRows(list)}</div>` +
@@ -5708,18 +5843,37 @@ var qrcode = function() {
     const showPrivate = isAdmin || !hideContacts;
     const path = getAncestorsPath(m.id);
     const kids = getChildren(m.id);
-    const rows = guestMode ? [
-      ['الأم', m.motherName || '—']
-    ] : [
-      ['الأم', m.motherName || '—'],
-      ['الحالة الاجتماعية', m.maritalStatus || '—'],
-      [spouseLabel_(m), spouseDisplay_(m) || '—'],
-      ['عدد الأولاد', m.childrenCount ? String(m.childrenCount) : '—'],
-      ['تاريخ الميلاد', m.dob || '—'],
-      ['المؤهل', m.edu || '—'],
-      ['الوظيفة', m.job || '—'],
-      ['الإقامة', m.city || '—']
-    ];
+    const wifeOnly = !!spouseOnlyMap_()[m.id];
+    const linkedWives = spouseMembersOf_(m);
+    const linkedHusbands = wifeOnly ? spousesOfMe_(m.id) : [];
+    let rows;
+    if (wifeOnly) {
+      const hus = linkedHusbands.map(function (x) { return displayNameOf_(x); }).join(' · ');
+      const herKids = linkedHusbands.length ? getChildren(linkedHusbands[0].id) : [];
+      rows = [
+        ['أبوها', m.fatherName || '—'],
+        ['عيلتها', m.branch ? ('عيلة ' + m.branch) : '—'],
+        ['زوجها', hus || '—'],
+        ['أولادها', herKids.length ? herKids.map(function (k) { return getFirstName(k); }).join(' · ') : (m.childrenCount ? String(m.childrenCount) : '—')],
+        ['تاريخ الميلاد', m.dob || '—']
+      ];
+    } else if (guestMode) {
+      rows = [
+        ['الأم', m.motherName || '—'],
+        ['الزوجة', linkedWives.map(function (x) { return displayNameOf_(x); }).join(' · ') || spouseDisplay_(m) || '—']
+      ];
+    } else {
+      rows = [
+        ['الأم', m.motherName || '—'],
+        ['الحالة الاجتماعية', m.maritalStatus || '—'],
+        ['الزوجة', linkedWives.map(function (x) { return displayNameOf_(x); }).join(' · ') || spouseDisplay_(m) || '—'],
+        ['عدد الأولاد', m.childrenCount ? String(m.childrenCount) : '—'],
+        ['تاريخ الميلاد', m.dob || '—'],
+        ['المؤهل', m.edu || '—'],
+        ['الوظيفة', m.job || '—'],
+        ['الإقامة', m.city || '—']
+      ];
+    }
     if (showPrivate) {
       rows.push(['الموبايل', m.phone || '—']);
       rows.push(['البريد', m.email || '—']);
@@ -5736,6 +5890,8 @@ var qrcode = function() {
           <div class="pc-chips">
             <span class="b-tag">${escapeHtml(m.branch)}</span>
             ${m.lineageType === 'أم' ? '<span class="maternal-badge">من ناحية الأم</span>' : ''}
+            ${wifeOnly ? '<span class="maternal-badge" style="background:#fdf8ea;color:#5a4410;border-color:#c9a227">مش من نسل العيلة</span>' : ''}
+            ${linkedWives.length ? '<span class="maternal-badge" style="background:#fdf8ea;color:#5a4410;border-color:#c9a227">زوجة مرتبطة</span>' : ''}
             <span class="gen-badge">${escapeHtml(m.status)}</span>
           </div>
         </div>
@@ -5757,7 +5913,8 @@ var qrcode = function() {
 
       ${!showPrivate ? '<div class="pc-note"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-info"/></svg> بيانات التواصل والرقم القومي محجوبة للخصوصية.</div>' : ''}
 
-      <div class="lineage-box" style="margin-top:14px;margin-bottom:0">
+      ${wifeOnly ? '<div class="pc-note" style="background:#fdf8ea;color:#5a4410;border:1px solid #c9a227;margin-top:14px">سجل مرتبط بالزواج — مش عقدة نسب، وبيتحسب بره عدد الأفراد والأجيال.</div>' : ''}
+      <div class="lineage-box" style="margin-top:14px;margin-bottom:0;${wifeOnly ? 'display:none' : ''}">
         <div class="lineage-title">${isMomSide_(m) ? 'النسب' : 'سلسلة النسب حتى الجد الأكبر'}</div>
         <div class="pc-seq" dir="auto">${escapeHtml(isMomSide_(m) ? displayLineageOf_(m) : buildSequentialName(m.id))}</div>
         ${preambleText_() ? `<details class="preamble-details">
@@ -5839,7 +5996,7 @@ var qrcode = function() {
 
   // Stats
   function renderStats() {
-    const active = members.filter(m => m.id !== 'ROOT');
+    const active = lineageMembers_().filter(m => m.id !== 'ROOT');
     const alive = active.filter(m => m.status === 'على قيد الحياة').length;
     const deceased = active.length - alive;
     document.getElementById('statsKPIs').innerHTML = `
@@ -6522,6 +6679,11 @@ var qrcode = function() {
 
     const genderNow = document.getElementById('fGender').value;
     spouseGroup.style.display = 'block';
+    try {
+      var _sw = document.getElementById('fSpousePickWrap');
+      if (_sw && !document.getElementById('fSpouse')) _sw.innerHTML = spousePickerHtml_('fSpouse', '');
+      if (_sw) spouseRender_('fSpouse');
+    } catch (e) {}
     spouseLabel.textContent = (genderNow === 'أنثى') ? 'اسم الزوج' : 'اسم الزوجة';
     if (ms === 'منفصل / مطلق') spouseLabel.textContent += ' السابق';
     else if (ms === 'أرمل') spouseLabel.textContent += ' الراحل';
@@ -6633,7 +6795,7 @@ var qrcode = function() {
       parentId: (pid && pid.value) || '',
       fatherName: (lineageType === 'أم') ? (((document.getElementById('fMomFatherName') || {}).value || '').trim()) : ((lineageType === 'أخ') ? fullName.split(' ').slice(1).join(' ') : String((pm && pm.fullName) || '')),
       motherName: motherVal,
-      nationalId: '', maritalStatus: '', spouseName: '', childrenCount: 0,
+      nationalId: '', maritalStatus: '', spouseName: '', spouseId: '', childrenCount: 0,
       dob: '', edu: '', job: '', phone: '', email: '', city: '',
       relatives: [],
       submittedBy: document.getElementById('fSubmittedBy').value.trim(),
@@ -6767,6 +6929,7 @@ var qrcode = function() {
     }
     const maritalStatus = document.getElementById('fMaritalStatus').value;
     const spouseName = String(document.getElementById('fSpouseName').value || '').split(/\r?\n/).map(function (x) { return x.trim(); }).filter(Boolean).join('\n');
+    const spouseId = String(((document.getElementById('fSpouse') || {}).value) || '').trim();
     const childrenCount = Math.min(15, Math.max(0, parseInt(document.getElementById('fChildrenCount').value, 10) || 0));
 
     const relatives = [];
@@ -6849,7 +7012,7 @@ var qrcode = function() {
       fullName, gender: (lineageType === 'والد' ? 'ذكر' : (lineageType === 'والدة' ? 'أنثى' : document.getElementById('fGender').value)), status: document.getElementById('fStatus').value,
       parentId: document.getElementById('fParentId').value || '',
       fatherName, motherName: motherVal, nationalId: nid,
-      maritalStatus, spouseName, childrenCount,
+      maritalStatus, spouseName, spouseId, childrenCount,
       dob: document.getElementById('fDob').value, edu: document.getElementById('fEdu').value.trim(),
       job: document.getElementById('fJob').value.trim(), phone: document.getElementById('fPhone').value.trim(),
       email: document.getElementById('fEmail').value.trim(), city: document.getElementById('fCity').value.trim(),
@@ -6990,7 +7153,7 @@ var qrcode = function() {
     const visiblePending = pending
       .map((p, idx) => ({ p, idx }))
       .filter(({ p }) => isSuper || p.branch === adminBranch);
-    const visibleMembers = sortByBranchOrder(members.filter(m => m.id !== 'ROOT' && (isSuper || m.branch === adminBranch)));
+    const visibleMembers = sortByBranchOrder(lineageMembers_().filter(m => m.id !== 'ROOT' && (isSuper || m.branch === adminBranch)));
 
     document.getElementById('adminKPIs').innerHTML = `
       <div class="kpi-card"><div class="num">${visibleMembers.length}</div><div class="lbl">${isSuper ? 'المعتمدون' : 'أعضاء مجموعتك'}</div></div>
@@ -7737,11 +7900,13 @@ var qrcode = function() {
       field('الوظيفة', `<input id="edJob" class="form-control" value="${escapeHtml(m.job || '')}">`) +
       field('المدينة', `<input id="edCity" class="form-control" value="${escapeHtml(m.city || '')}">`) +
       field('الحالة', choose('edStatus', ['على قيد الحياة', 'متوفى'], m.status)) +
+      field('الزوجة (ربط بعضو موجود في الشجرة)', spousePickerHtml_('edSpouse', m.spouseId || '')) +
       `<div style="text-align:left"><button class="btn btn-success" onclick="saveEditedMember('${safeId(m.id)}')">حفظ التعديلات ✓</button></div>` +
       `<div style="margin-top:18px; padding-top:14px; border-top:1px dashed #e2c9c4; text-align:left">` +
         `<div style="font-size:12.5px; color:#8a5a52; margin-bottom:8px">حذف العضو نهائيًا من الشجرة. الخطوة دي مش ممكن ترجع.</div>` +
         `<button type="button" id="edDeleteBtn" class="btn btn-danger" onclick="deleteFromEditModal('${safeId(m.id)}')"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg> احذف العضو</button>` +
       `</div>`;
+    try { spouseRender_('edSpouse'); } catch (e) {}
     document.getElementById('editMemberModal').classList.add('open');
   }
 
@@ -7755,7 +7920,8 @@ var qrcode = function() {
       gender: document.getElementById('edGender').value,
       fatherId: document.getElementById('edFather').value,
       motherId: document.getElementById('edMother').value,
-      status: document.getElementById('edStatus').value
+      status: document.getElementById('edStatus').value,
+      spouseId: String(((document.getElementById('edSpouse') || {}).value) || '')
     };
     if (isCloudEnabled() && adminToken) {
       try {
@@ -8810,8 +8976,9 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     document.body.appendChild(d);
     document.getElementById("adBtn").onclick=function(){ open(1); };
     document.getElementById("adX").onclick=function(){ open(0); };
+    window.__khalilAccountsOpen = function(){ open(1); };
     document.getElementById("adCreate").onclick=createAcc;
-    setInterval(function(){ var b=document.getElementById("adBtn"); if(b) b.style.display = atok() ? "flex" : "none"; }, 3000);
+    setInterval(function(){ var b=document.getElementById("adBtn"); if(b) b.style.display = "none"; }, 3000);
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init); else setTimeout(init,900);
 })();
