@@ -125,9 +125,9 @@
     }
     .branches-subtitle .dot { color: var(--gold-400); margin: 0 3px; }
     .header-actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
-    .font-controls { display: flex; gap: 2px; background: rgba(255, 255, 255, .1); padding: 3px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .14); }
+    .font-controls { display: flex; gap: 0; background: rgba(255, 255, 255, .1); padding: 2px; border-radius: 9px; border: 1px solid rgba(255, 255, 255, .14); }
     .font-btn {
-      background: transparent; color: #fff; border: none; min-width: 27px; height: 27px;
+      background: transparent; color: #fff; border: none; min-width: 22px; height: 22px;
       border-radius: 7px; cursor: pointer; font-weight: 800; font-size: 16px; line-height: 1;
       display: inline-grid; place-items: center; padding: 0 6px;
     }
@@ -268,7 +268,7 @@
     /* ===== وضع الضيف ===== */
     .guest-badge, .guest-exit { display: none; }
     body.guest-mode .guest-badge { display: inline-flex; align-items: center; gap: 6px; background: var(--gold-wash); color: var(--gold-700); border: 1px solid var(--gold-400); border-radius: 999px; padding: 5px 12px; font-size: calc(12px * var(--scale)); font-weight: 800; white-space: nowrap; }
-    body.member-logged #memberExitBtn, body.guest-mode #guestExitBtn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-2); background: #fff; color: var(--ink-2); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: calc(12.5px * var(--scale)); font-weight: 800; cursor: pointer; }
+    body.member-logged #memberExitBtn, body.guest-mode #guestExitBtn { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line-2); background: #fff; color: var(--ink-2); border-radius: 999px; padding: 4px 9px; font-size: 11.5px; white-space: nowrap; font: inherit; font-size: calc(12.5px * var(--scale)); font-weight: 800; cursor: pointer; }
     body.guest-mode .nav-btn[data-view="submit"], body.guest-mode .nav-item[data-view="submit"],
     body.guest-mode .nav-btn[data-view="admin"], body.guest-mode .nav-item[data-view="admin"],
     body.guest-mode .admin-shortcut[aria-label="العائلات"], body.guest-mode .admin-shortcut[aria-label="لوحة الأدمن"],
@@ -530,10 +530,12 @@
     .close-btn:hover { background: var(--gold-wash); }
 
     #toast {
-      position: fixed; inset-inline-start: 50%; transform: translateX(-50%);
+      position: fixed; left: 50%; right: auto; transform: translateX(-50%);
       bottom: calc(var(--nav-h) + 16px); background: var(--teal-900); color: #fff;
-      padding: 11px 18px; border-radius: 12px; font-size: calc(13px * var(--scale)); font-weight: 700;
-      display: none; z-index: 300; box-shadow: var(--shadow-lg); max-width: calc(100% - 32px); text-align: center;
+      padding: 12px 18px; border-radius: 12px; font-size: calc(13px * var(--scale)); font-weight: 700;
+      display: none; z-index: 99999; box-shadow: var(--shadow-lg); text-align: center;
+      width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; white-space: normal;
+      line-height: 1.7; direction: rtl;
       border: 1px solid rgba(232, 214, 168, .35);
     }
 
@@ -806,7 +808,10 @@
     /* أهداف اللمس: 44px على الأقل */
     .font-btn { min-width: 44px; height: 44px; font-size: 13px; }
     #darkModeBtn { width: 44px; height: 44px; }
-    .font-controls { padding: 3px; }
+    .font-controls { padding: 2px; }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; }
+    #memberNameBadge { display: none; font-size: 11.5px; font-weight: 800; color: #f3e6c0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    body.member-logged #memberNameBadge { display: inline-block; }
     .admin-shortcut { min-height: 44px; }
     .crumb { min-height: 44px; padding: 8px 10px; }
     .compact-toggle { min-width: 44px; min-height: 44px; }
@@ -964,6 +969,7 @@
       <button class="font-btn" id="darkModeBtn" type="button" title="الوضع الداكن / الفاتح" aria-label="الوضع الداكن" onclick="toggleDarkMode()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-moon"/></svg></button>
       <span class="guest-badge" id="guestBadge"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px"><use href="#i-info"/></svg>وضع الضيف</span>
       <button class="guest-exit" id="guestExitBtn" type="button" onclick="exitGuest_()">خروج</button>
+      <span id="memberNameBadge" title=""></span>
       <button class="guest-exit" id="memberExitBtn" type="button" onclick="if(window.__mmLogout) window.__mmLogout();">خروج من الحساب</button>
       <button class="admin-shortcut" id="familiesShortcut" type="button" onclick="goHome()" aria-label="العائلات">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"/></svg>
@@ -1401,6 +1407,13 @@
 
   <!-- 5. Admin Dashboard View -->
   <section id="view-admin" class="view">
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <h3 class="admin-card-title" style="margin:0"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-users"/></svg>الصلاحيات</h3>
+        <button class="btn btn-outline btn-sm" type="button" onclick="openRolesTab()">إدارة الصلاحيات</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--ink-3);margin:8px 0 0;line-height:1.8">من هنا تحدد مين يشوف ويراجع طلبات فرعه، وتقدر تشيل الصلاحية في أي وقت.</p>
+    </div>
     <div id="adminContent">
       <div class="kpi-grid" id="adminKPIs"></div>
 
@@ -4053,7 +4066,10 @@ var qrcode = function() {
     if (!isCloudEnabled()) return;
     try {
       let data = window.__bootData_ || null; window.__bootData_ = null; if (window.__needGate_) { window.__needGate_ = false; hideFamilyLoading_(); showFamilyGate_(""); return; } if (!data) { data = await apiPost({ action: 'load' }); } if (data && data.needFamilyPass) { hideFamilyLoading_(); showFamilyGate_(""); return; } if (data && data.ok === false && data.error) { showFamilyError_(data.error); return; }
-      if (data && typeof data.viewerOwner === "boolean") { window.viewerOwner = data.viewerOwner; try { renderOwnerControls_(); } catch (e) {} try { if (document.getElementById("view-families") && document.getElementById("view-families").classList.contains("active")) reloadFamilies(); } catch (e) {} }
+      if (data && typeof data.viewerOwner === "boolean") { window.viewerOwner = data.viewerOwner; try { renderOwnerControls_(); } catch (e) {} try { reloadFamilies(); } catch (e) {}
+        if (data.viewerOwner) { try { await ensureOwnerAdmin_(); } catch (e) {} }
+      }
+      try { paintMemberName_(); var _nm = localStorage.getItem("khalil_member_name") || ""; if (_nm && !window.__welcomed) { window.__welcomed = 1; showToast("أهلاً " + _nm); } } catch (e) {}
       if (data.ok && Array.isArray(data.members)) {
         members = sanitizeMembers(data.members); familyReady = true; hideFamilyLoading_(); try { applyFamily_(currentFamily); } catch (e) {}
         if (typeof data.hideContacts === 'boolean') hideContacts = data.hideContacts;
@@ -4325,6 +4341,28 @@ var qrcode = function() {
   const LOGIN_SALT = 'khalil_tree_2026_';
   let isAdmin = false;
   window.viewerOwner = false;
+  async function ensureOwnerAdmin_() {
+    try {
+      if (adminToken) return;
+      var _mt = ""; try { _mt = String(localStorage.getItem("khalil_member_token") || ""); } catch (e) {}
+      if (!_mt) return;
+      var r = await apiPost({ action: "owner_admin_token", token: _mt });
+      if (r && r.ok && r.token) {
+        adminToken = r.token; try { window.adminToken = r.token; } catch (e) {}
+        isAdmin = true; adminRole = "super"; adminLoginAt = Date.now();
+        try { saveAdminSession_(); } catch (e) {}
+        try { renderOwnerControls_(); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  function paintMemberName_() {
+    try {
+      var nm = ""; try { nm = String(localStorage.getItem("khalil_member_name") || ""); } catch (e) {}
+      var b = document.getElementById("memberNameBadge");
+      if (b) { b.textContent = nm ? ("أهلاً " + nm) : ""; b.title = nm || ""; }
+    } catch (e) {}
+  }
+  window.__khalilPaintName = paintMemberName_;
   // ⚠️ مفتاح رجوع سريع: خليها false عشان كرت «عائلة تانية» يرجع يظهر لكل الناس
   window.OWNER_ONLY_NEW_FAMILY = true;
   function renderOwnerControls_() {
@@ -4336,10 +4374,6 @@ var qrcode = function() {
         b1.innerHTML = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><use href=\"#i-shield\"/></svg><span class=\"admin-label\">الأدمن</span><span id=\"pendingBadge\" class=\"badge\" style=\"display:none\">0</span>";
         b1.onclick = openAdminTab;
         anchor.parentNode.insertBefore(b1, anchor.nextSibling);
-        var b2 = document.createElement("button"); b2.className = "admin-shortcut"; b2.id = "ownerRolesBtn"; b2.type = "button"; b2.setAttribute("aria-label", "الصلاحيات");
-        b2.innerHTML = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><use href=\"#i-users\"/></svg><span class=\"admin-label\">الصلاحيات</span>";
-        b2.onclick = openRolesTab;
-        anchor.parentNode.insertBefore(b2, b1.nextSibling);
       }
       var nav = document.querySelector(".nav-tabs");
       if (nav && !document.getElementById("ownerNavAdmin")) {
@@ -8636,6 +8670,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     var r=await api({action:"member_me",token:tok()});
     if(!r||!r.ok){ setTok(""); acc=null; try{ var _ap=window.__khalilApply||document.__khalilApply; if(_ap) _ap(); }catch(e){} render(); return; }
     acc=r.account||null;
+    try{ if(window.__khalilPaintName) window.__khalilPaintName(); }catch(e){}
     try{ if(typeof r.isOwner==='boolean'){ window.viewerOwner=r.isOwner; try{ if(window.__khalilOwnerUI) window.__khalilOwnerUI(); }catch(e){} } }catch(e){}
     if(r.member&&acc) acc.memberName=r.member.fullName;
     try{ if(acc){ localStorage.setItem("khalil_member_name",acc.name||""); localStorage.setItem("khalil_member_phone",acc.phone||""); } }catch(e){}
