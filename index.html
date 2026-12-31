@@ -1034,7 +1034,7 @@
       <button class="gate-btn gate-member" type="button" onclick="openAddFamily()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>سجّل حساب جديد</button>
       <button class="gate-btn gate-guest" type="button" onclick="openFamiliesPage()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tree"/></svg>رجوع للعائلات</button>
       <p class="gate-note">التسجيل بياخد دقيقة: اسمك + إيميل أو موبايل + كلمة سر. بعدها علطول تسمّي عيلتك وتكون إنت الأدمن بتاعها.</p>
-      <p class="gate-note" style="font-size:12px">الزائر بباسورد الضيف للعرض بس ومش بيعمل عيلة. عندك حساب؟ ادخل من «دخول الأعضاء».</p>
+      <p class="gate-note" style="font-size:12px">الزائر بباسورد العائلة للعرض بس ومش بيعمل عيلة. عندك حساب؟ ادخل من «دخول الأعضاء».</p>
     </div>
   </section>
   <!-- 1. Tree View -->
@@ -1429,7 +1429,6 @@
           <button class="btn btn-outline btn-sm super-only" onclick="document.getElementById('importDataInput').click()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-upload"/></svg>استيراد</button>
           <input type="file" id="importDataInput" accept=".json,.csv" style="display:none" onchange="handleImportData(event)">
           <button class="btn btn-outline btn-sm" onclick="printLineagePDF()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-print"/></svg>طباعة / PDF</button>
-          <button class="btn btn-outline btn-sm super-only" onclick="changeGuestPass_()"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-shield"/></svg>باسورد الضيف</button>
           <button class="btn btn-outline btn-sm" onclick="logoutAdmin()">خروج</button><button class="btn btn-outline btn-sm" onclick="logoutAllDevices()">خروج من كل الأجهزة</button>
         </div>
       </div>
@@ -8255,12 +8254,12 @@ var qrcode = function() {
     h.textContent = 'دخول ضيف';
     var p = document.createElement('div');
     p.style.cssText = 'font-size:13px;color:#6b6b6b;line-height:1.9;margin-bottom:14px';
-    p.textContent = 'اكتب باسورد الضيف اللي وصلك من أدمن العائلة. وضع الضيف للعرض فقط: الاسم والنسب، من غير أي تعديل.';
+    p.textContent = 'اكتب باسورد العائلة. وضع الضيف للعرض فقط: الاسم والنسب، من غير أي تعديل.';
     var inp = document.createElement('input');
     inp.id = 'guestPassInput';
     inp.type = 'password';
     inp.setAttribute('autocomplete', 'current-password');
-    inp.placeholder = 'باسورد الضيف';
+    inp.placeholder = 'باسورد العائلة';
     inp.style.cssText = 'width:100%;box-sizing:border-box;padding:13px;border:1.5px solid #e3ddd0;border-radius:12px;font-size:16px;font-family:inherit;margin-bottom:10px;direction:ltr;text-align:center';
     var err = document.createElement('div');
     err.id = 'guestPassErr';
@@ -8309,7 +8308,8 @@ var qrcode = function() {
     if (isCloudEnabled()) { try { showFamilyLoading_(); } catch (e) {} }
     var data = null;
     var gt = guestTok_(slug);
-    if (gt) { try { data = await apiPost({ action: 'guest_load', f: slug, gt: gt }); } catch (e) { data = null; } }
+    var _ft = ''; try { _ft = familyToken_(); } catch (e) {}
+    if (gt || _ft) { try { data = await apiPost({ action: 'guest_load', f: slug, gt: gt, t: _ft }); } catch (e) { data = null; } }
     if (!data || !data.ok || !Array.isArray(data.members)) {
       setGuestTok_(slug, '');
       try { hideFamilyLoading_(); } catch (e) {}
@@ -8325,24 +8325,6 @@ var qrcode = function() {
     initUI();
     try { fillBranchChips_(); } catch (e) {}
     try { switchView('tree'); } catch (e) {}
-  }
-  async function changeGuestPass_() {
-    if (!isCloudEnabled() || !adminToken) { alert('لازم تكون داخل كأدمن'); return; }
-    var p1 = window.prompt('باسورد الضيف الجديد (8 حروف على الأقل):', '');
-    if (p1 === null) return;
-    p1 = String(p1).trim();
-    if (p1.length < 8) { alert('الباسورد قصير — 8 حروف على الأقل'); return; }
-    var p2 = window.prompt('اكتب الباسورد تاني للتأكيد:', '');
-    if (p2 === null) return;
-    if (String(p2).trim() !== p1) { alert('الباسوردين مش متطابقين'); return; }
-    try {
-      var sr = await apiPost({ action: 'family_salt', f: familySlug_() || 'khalil' });
-      if (!sr || !sr.ok) { alert((sr && sr.error) || 'تعذر الاتصال بالسيرفر'); return; }
-      var digest = await sha256Hex(String(sr.salt || '') + p1);
-      var r = await apiPost({ action: 'change_guest_password', token: adminToken, digest: digest });
-      if (r && r.ok) { showToast('اتغيّر باسورد الضيف ✓'); }
-      else { alert((r && r.error) || 'تعذر تغيير باسورد الضيف'); }
-    } catch (e) { alert('تعذر الاتصال بالسيرفر'); }
   }
   function showHomeView_(which) {
     try {
