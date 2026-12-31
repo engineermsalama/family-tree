@@ -4608,6 +4608,67 @@ var qrcode = function() {
   }
 
   setInterval(function () { try { var _va = document.getElementById('view-admin'); if (isAdmin && _va && _va.classList.contains('active') && isCloudEnabled()) { loadAdminDataFromCloud().then(function () { renderAdmin(); updatePendingBadge(); }).catch(function () {}); } } catch (e) {} }, 60000);
+  /* === v235: حفظ التاب عبر الريفريش + ذاكرة خانات الفورم === */
+  (function () {
+    var VK = 'khalil_view_v1', FK = 'khalil_form_v1', HK = 'khalil_hist_v1';
+    function jget(store, k, d) { try { var v = store.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+    function jset(store, k, v) { try { store.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function pageKey() { try { return location.pathname + location.search; } catch (e) { return ''; } }
+    var _sv = window.switchView;
+    if (typeof _sv === 'function') {
+      window.switchView = function (name) {
+        var r = _sv.apply(this, arguments);
+        try {
+          jset(sessionStorage, VK, { u: pageKey(), v: String(name || '') });
+          var nh = (name && name !== 'home') ? '#view=' + name : '';
+          if ((location.hash || '') !== nh) { try { history.replaceState(null, '', pageKey() + nh); } catch (e2) {} }
+        } catch (e3) {}
+        return r;
+      };
+    }
+    function restoreView() {
+      var n = '';
+      try { var m = (location.hash || '').match(/view=([a-zA-Z]+)/); if (m) n = m[1]; } catch (e) {}
+      if (!n) { var sv = jget(sessionStorage, VK, null); if (sv && sv.u === pageKey()) n = String(sv.v || ''); }
+      if (!n || n === 'home') return;
+      try { if (typeof guestMode !== 'undefined' && guestMode && (n === 'submit' || n === 'admin')) return; } catch (e) {}
+      try { if (n === 'admin' && typeof isAdmin !== 'undefined' && !isAdmin) return; } catch (e) {}
+      try { if (!document.getElementById('view-' + n)) return; switchView(n); } catch (e) {}
+    }
+    function formMemory() {
+      var F = document.getElementById('memberForm');
+      if (!F || F.__mem) return;
+      F.__mem = 1;
+      var saved = jget(localStorage, FK, {}), hist = jget(localStorage, HK, {});
+      var all = [].slice.call(F.querySelectorAll('input,select,textarea'));
+      all.forEach(function (el, i) {
+        var t = String(el.type || '').toLowerCase();
+        if (t === 'hidden' || t === 'password' || t === 'file' || t === 'radio' || t === 'checkbox' || el.id === 'fHp') return;
+        var k = el.id || el.name || ('i' + i);
+        if (!k) return;
+        if (saved[k] !== undefined && saved[k] !== '' && !el.value) { try { el.value = saved[k]; } catch (e) {} }
+        var h = hist[k] || [];
+        if (h.length && (t === 'text' || t === 'tel' || t === 'email' || t === 'number' || el.tagName === 'TEXTAREA')) {
+          try {
+            var dl = document.createElement('datalist'); dl.id = 'dl_' + k;
+            h.slice(0, 10).forEach(function (v) { var o = document.createElement('option'); o.value = v; dl.appendChild(o); });
+            document.body.appendChild(dl); el.setAttribute('list', 'dl_' + k);
+          } catch (e) {}
+        }
+        el.addEventListener('input', function () { saved[k] = el.value; jset(localStorage, FK, saved); });
+        var remember = function () {
+          var v = String(el.value || '').trim();
+          saved[k] = el.value; jset(localStorage, FK, saved);
+          if (v) { var arr = hist[k] || []; arr = arr.filter(function (x) { return x !== v; }); arr.unshift(v); hist[k] = arr.slice(0, 10); jset(localStorage, HK, hist); }
+        };
+        el.addEventListener('change', remember);
+        el.addEventListener('blur', remember);
+      });
+    }
+    function boot() { try { restoreView(); } catch (e) {} try { formMemory(); } catch (e) {} }
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { setTimeout(boot, 900); setTimeout(boot, 2200); }); }
+    else { setTimeout(boot, 900); setTimeout(boot, 2200); }
+  })();
   let chartScale = 1, chartBaseW = 0, chartBaseH = 0;
   function chartZoom(f) {
     const svg = document.getElementById("chartSvg");
@@ -7274,7 +7335,9 @@ var qrcode = function() {
         '<table style="width:100%; border-collapse:collapse; font-size:13px"><thead><tr>' +
         '<th style="text-align:right; padding:6px 8px">الحقل</th><th style="text-align:right; padding:6px 8px">قبل</th><th style="text-align:right; padding:6px 8px">بعد</th>' +
         '</tr></thead><tbody>' + rows + '</tbody></table>' +
-        '<div class="invite-hint">لو وافقت، التعديل هيتطبق على السجل الأصلي. لو رفضت، مفيش أي حاجة هتتغير.</div>';
+        '<div class="invite-hint">لو وافقت، التعديل هيتطبق على السجل الأصلي. لو رفضت، مفيش أي حاجة هتتغير.</div>' +
+        '<div style="text-align:left;margin-top:12px"><button id="confirmApproveBtn" class="btn btn-success" onclick="confirmApprove(' + idx + ')">تأكيد الاعتماد ✓</button></div>';
+      document.getElementById('approveModal').classList.add('open');
       return;
     }
     const normFirst = normalizeAr(getFirstName(p));
