@@ -4702,8 +4702,16 @@ var qrcode = function() {
     const wivesOf = {};
     if (withW) {
       base.forEach(function (mm) {
+      base.forEach(function (mm) {
         const ws = spouseMembersOf_(mm).filter(function (w) { return w && w.id !== mm.id; });
+        const seen = ws.map(function (w) { return normalizeAr(String(w.fullName || "")); });
+        String(mm.spouseName || "").split(/[\n,،;؛]+/).map(function (x) { return String(x || "").trim(); }).filter(Boolean).forEach(function (nm) {
+          if (seen.indexOf(normalizeAr(nm)) >= 0) return;
+          seen.push(normalizeAr(nm));
+          ws.push({ id: "TXT-" + mm.id + "-" + ws.length, fullName: nm, gender: "أنثى", branch: "", _text: true });
+        });
         if (ws.length) wivesOf[mm.id] = ws;
+      });
       });
     }
     const widthOf = function (id) { const n = (wivesOf[id] || []).length; return n ? BW + n * (SP + BW) : BW; };
@@ -4760,10 +4768,12 @@ var qrcode = function() {
         svg += `<circle cx="${p.x + BW + 14}" cy="${cy - 6}" r="6" fill="none" stroke="#c9a227" stroke-width="2"/>`;
         svg += `<circle cx="${p.x + BW + 22}" cy="${cy - 6}" r="6" fill="none" stroke="#c9a227" stroke-width="2"/>`;
         svg += `<text x="${p.x + BW + 18}" y="${cy + 14}" text-anchor="middle" font-size="10" font-weight="800" fill="#8a6d1f" direction="rtl">زواج</text>`;
-        svg += `<g class="cnode" data-id="${escapeHtml(String(w.id))}" onclick="openProfile(this.dataset.id)" style="cursor:pointer">`;
-        svg += `<rect x="${wx}" y="${p.y}" width="${BW}" height="${BH}" rx="13" fill="#fdf8ea" stroke="#c9a227" stroke-width="2"/>`;
+        const wClick = w._text ? "" : ` onclick="openProfile(this.dataset.id)" style="cursor:pointer"`;
+        svg += `<g class="cnode" data-id="${escapeHtml(String(w.id))}"${wClick}>`;
+        svg += `<rect x="${wx}" y="${p.y}" width="${BW}" height="${BH}" rx="13" fill="#fdf8ea" stroke="#c9a227" stroke-width="2"${w._text ? ' stroke-dasharray="5 4"' : ''}/>`;
         svg += `<text x="${wx + BW / 2}" y="${p.y + 30}" text-anchor="middle" font-size="16" font-weight="800" fill="#5a4410" direction="rtl">${escapeHtml(getFirstName(w))}</text>`;
-        svg += `<text x="${wx + BW / 2}" y="${p.y + 48}" text-anchor="middle" font-size="11" font-weight="700" fill="#8a6d1f" direction="rtl">زوجة</text>`;
+        svg += `<text x="${wx + BW / 2}" y="${p.y + 48}" text-anchor="middle" font-size="11" font-weight="700" fill="#8a6d1f" direction="rtl">${w._text ? "زوجة (مكتوبة بالاسم)" : "زوجة"}</text>`;
+        svg += `</g>`;
         svg += `</g>`;
       });
     });
