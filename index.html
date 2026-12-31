@@ -810,7 +810,7 @@
     #darkModeBtn { width: 44px; height: 44px; }
     .font-controls { padding: 2px; }
     .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; max-width: 100%; overflow: hidden; }
-    #memberNameBadge { display: none; font-size: 11.5px; font-weight: 800; color: #f3e6c0; max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #memberNameBadge { display: none; font-size: 11.5px; font-weight: 800; color: #f3e6c0; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     body.member-logged #memberNameBadge { display: inline-block; }
     .admin-shortcut { min-height: 44px; }
     .crumb { min-height: 44px; padding: 8px 10px; }
@@ -1321,7 +1321,7 @@
             <div style="font-size:12px;color:var(--ink-3);margin-top:4px">لو أكتر من جوازة، اكتب كل اسم في سطر لوحده.</div>
           </div>
           <div class="form-group" id="spouseLinkGroup">
-            <label style="color:#5a4410">اربط الزوجة بعضو موجود في الشجرة (اختياري)</label>
+            <label id="spouseLinkLabel" style="color:#5a4410">اربط الزوجة بعضو موجود في الشجرة (اختياري)</label>
             <div id="fSpousePickWrap"></div>
             <div style="font-size:12px;color:var(--ink-3);margin-top:4px">لو الزوجة مسجلة في الشجرة اختارها من القائمة — الربط بيظهرها جنب الزوج.</div>
           </div>
@@ -6699,6 +6699,8 @@ var qrcode = function() {
       if (_sw) spouseRender_('fSpouse');
     } catch (e) {}
     spouseLabel.textContent = (genderNow === 'أنثى') ? 'اسم الزوج' : 'اسم الزوجة';
+    var _ll = document.getElementById('spouseLinkLabel');
+    if (_ll) _ll.textContent = (genderNow === 'أنثى') ? 'اربط الزوج بعضو موجود في الشجرة (اختياري)' : 'اربط الزوجة بعضو موجود في الشجرة (اختياري)';
     if (ms === 'منفصل / مطلق') spouseLabel.textContent += ' السابق';
     else if (ms === 'أرمل') spouseLabel.textContent += ' الراحل';
     if (isMarriedOrSeparated) {
@@ -8694,6 +8696,10 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     var b=box(); if(!b) return;
     try{ var _mb=document.getElementById("mmBtn"); if(_mb) _mb.style.display = acc ? "none" : ""; }catch(e){}
     try{ document.body.classList.toggle("member-logged", !!acc); }catch(e){}
+    try{
+      if(acc){ localStorage.setItem("khalil_member_name", String(acc.name||"")); localStorage.setItem("khalil_member_phone", String(acc.phone||"")); }
+      if(window.__khalilPaintName) window.__khalilPaintName();
+    }catch(e){}
     if(acc){
       var st = acc.memberId ? ("مرتبط بالشجرة"+(acc.memberName?(" — "+esc(acc.memberName)):"")) : (acc.reqMemberId?"طلب الربط مستني موافقة الأدمن":"لسه مش مرتبط باسمك في الشجرة");
       b.innerHTML = head("حسابي","أهلاً "+esc(acc.name))+
