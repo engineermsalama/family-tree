@@ -1181,6 +1181,7 @@
           <div class="form-group" id="firstNameGroup">
             <label>اسم الشخص <span class="req">*</span></label>
             <input type="text" id="fFirstName" maxlength="50" class="form-control" placeholder="مثال: محمد" required oninput="updateFullNamePreview(); checkDuplicate_()">
+            <div style="font-size:calc(12px * var(--scale)); color:var(--ink-3); margin-top:5px; line-height:1.8">اكتب الاسم الأول بس — السلسلة بتتكمّل من الأب تلقائي، وشوف اللي هيتسجل تحت.</div>
             <div id="dupBox" class="dup-box" style="display:none"></div>
           </div>
           <div class="form-group" id="momFatherNameGroup" style="display:none;">
@@ -4600,7 +4601,7 @@ var qrcode = function() {
     if (name === 'fullname') populateFullNameSelect();
     if (name === 'submit') { try { renderMyRequests_(); } catch (e) {} }
     if (name === 'stats') renderStats();
-    if (name === 'admin') { renderAdmin(); try { renderFamilyPassCard_(); } catch (e) {} if (isAdmin && isCloudEnabled()) { loadAdminDataFromCloud().then(function () { renderAdmin(); updatePendingBadge(); }).catch(function () {}); } }
+    if (name === 'admin') { renderAdmin(); try { renderFamilyPassCard_(); } catch (e) {} try { renderFamilyNewsCard_(); } catch (e) {} if (isAdmin && isCloudEnabled()) { loadAdminDataFromCloud().then(function () { renderAdmin(); updatePendingBadge(); }).catch(function () {}); } }
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -8463,6 +8464,61 @@ var qrcode = function() {
     }
   }
 
+  /* === v229: مناسبات العيلة — خبر في البانر + خانة في لوحة الأدمن === */
+  function renderFamilyNewsCard_() {
+    try {
+      if (!isAdmin) return;
+      var host = document.getElementById('view-admin');
+      if (!host || document.getElementById('famNewsCard')) return;
+      var card = document.createElement('div');
+      card.className = 'card';
+      card.id = 'famNewsCard';
+      var h = document.createElement('h3');
+      h.className = 'admin-card-title';
+      h.textContent = 'مناسبات العيلة';
+      var p = document.createElement('div');
+      p.style.cssText = 'font-size:12.5px;color:var(--ink-3);line-height:1.9;margin:6px 0 10px';
+      p.textContent = 'سطر واحد بيظهر في بانر العيلة (زي: تجمع العيلة يوم الجمعة 8 م). سيبيه فاضي وهو مش هيظهر خالص.';
+      var ta = document.createElement('textarea');
+      ta.id = 'famNewsInput';
+      ta.className = 'form-control';
+      ta.rows = 2;
+      ta.maxLength = 300;
+      ta.placeholder = 'مثال: تجمع العيلة يوم الجمعة 8 م في بيت الحاج سلامة';
+      try { ta.value = String((currentFamily && currentFamily.news) || ''); } catch (e0) {}
+      var row = document.createElement('div');
+      row.style.cssText = 'margin-top:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-primary btn-sm';
+      btn.textContent = 'حفظ الخبر';
+      btn.onclick = function () { saveFamilyNews_(); };
+      var msg = document.createElement('span');
+      msg.id = 'famNewsMsg';
+      msg.style.cssText = 'font-size:12.5px;color:var(--ink-3)';
+      row.appendChild(btn); row.appendChild(msg);
+      card.appendChild(h); card.appendChild(p); card.appendChild(ta); card.appendChild(row);
+      host.appendChild(card);
+    } catch (e) {}
+  }
+
+  async function saveFamilyNews_() {
+    var inp = document.getElementById('famNewsInput');
+    var msg = document.getElementById('famNewsMsg');
+    var v = inp ? String(inp.value || '').trim() : '';
+    if (msg) msg.textContent = 'بنحفظ…';
+    try {
+      var res = await apiPost({ action: 'set_family_news', token: adminToken, news: v });
+      if (res && res.ok) {
+        if (msg) msg.textContent = v ? 'اتحفظ ✓' : 'اتمسح ✓';
+        try { if (currentFamily) currentFamily.news = String(res.news || ''); } catch (e1) {}
+        try { reloadFamilies(); } catch (e2) {}
+      } else if (msg) {
+        msg.textContent = String((res && res.error) || 'تعذر الحفظ');
+      }
+    } catch (e) { if (msg) msg.textContent = 'تعذر الاتصال بالسيرفر'; }
+  }
+
 function famBannerHtml_(f) {
     const nm = escapeHtml(String(f.name || ''));
     const n = Number(f.members) || 0;
@@ -8470,6 +8526,8 @@ function famBannerHtml_(f) {
     try { if (f.lastUpdate) luTxt = new Date(String(f.lastUpdate)).toLocaleDateString('ar-EG', { day: 'numeric', month: 'long' }); } catch (e) {}
     const rec = (Array.isArray(f.recent) ? f.recent : []).filter(function (x) { return x && x.n; }).slice(0, 3);
     const recHtml = rec.length ? '<div style="margin-top:14px;font-size:13.5px;color:rgba(255,255,255,.85);font-weight:700">آخر المنضمين: ' + rec.map(function (x) { return escapeHtml(String(x.n)); }).join('، ') + '</div>' : '';
+    const newsTxt = String(f.news || '').trim();
+    const newsHtml = newsTxt ? ('<div style="position:relative;margin-top:14px;background:rgba(243,210,122,.16);border:1px solid rgba(243,210,122,.45);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:800;color:#f7e7bd;line-height:1.7">📣 ' + escapeHtml(newsTxt) + '</div>') : '';
     const stat2 = luTxt ? '<div style="flex:0 1 auto;min-width:150px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:12px 10px;text-align:center"><div style="font-size:18px;font-weight:900;color:#f3d27a;line-height:1.35">' + escapeHtml(luTxt) + '</div><div style="font-size:12px;color:rgba(255,255,255,.72);margin-top:2px">آخر تحديث</div></div>' : '';
     return '<div style="grid-column:1/-1;background:linear-gradient(135deg,#0f4a37 0%,#14563f 55%,#2f5b46 100%);border-radius:22px;padding:24px 26px 22px;color:#fff;box-shadow:0 18px 40px rgba(15,74,55,.20);position:relative;overflow:hidden;font-family:inherit">' +
       '<div style="position:absolute;inset-inline-start:-60px;top:-70px;width:220px;height:220px;border-radius:50%;background:rgba(201,162,39,.13)"></div>' +
@@ -8487,7 +8545,7 @@ function famBannerHtml_(f) {
       '<div style="position:relative;margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
         '<input id="famNameSearch" type="text" placeholder="ابحث بالاسم جوه الشجرة…" onkeydown="famSearchKey_(event)" style="flex:1;min-width:170px;padding:12px 14px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:rgba(255,255,255,.10);color:#fff;font-family:inherit;font-size:14px;outline:none">' +
         '<button type="button" onclick="famSearch_()" style="padding:12px 20px;border:0;border-radius:12px;background:#f3d27a;color:#0f4a37;font-size:15px;font-weight:900;font-family:inherit;cursor:pointer">دوّر</button>' +
-      '</div>' + recHtml +
+      '</div>' + newsHtml + recHtml +
     '</div>';
   }
 
