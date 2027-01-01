@@ -9470,5 +9470,339 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
   btn.appendChild(el('span', '⚙️'));
   const label = el('span', 'التحكم'); label.className = 'admin-label'; btn.appendChild(label);
   anchor.parentNode.appendChild(btn);
-})();</script></body>
+})();</script><script>
+/* ===== v234: الوفيات + الأذكار والأحاديث ===== */
+(function () {
+  var X = { deaths: [], adhkar: [], news: '', idx: 0, loaded: 0, listOpen: false };
+  window.__famX = X;
+  function slug() { try { return familySlug_() || 'khalil'; } catch (e) { return 'khalil'; } }
+  function esc(s) { try { return escapeHtml(String(s == null ? '' : s)); } catch (e) { return String(s == null ? '' : s); } }
+  function arDate(s) {
+    try {
+      var p = String(s || '').split('-');
+      if (p.length !== 3) return String(s || '');
+      var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+      return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' });
+    } catch (e) { return String(s || ''); }
+  }
+  function isAnniv(s) {
+    try {
+      var p = String(s || '').split('-');
+      if (p.length !== 3) return false;
+      var n = new Date();
+      return Number(p[1]) === (n.getMonth() + 1) && Number(p[2]) === n.getDate();
+    } catch (e) { return false; }
+  }
+  function deathLabel(g) { return String(g || '').indexOf('أنث') >= 0 ? 'توفيت رحمها الله تعالى: ' : 'توفي رحمه الله تعالى: '; }
+  function defaultPrayer(g) {
+    return String(g || '').indexOf('أنث') >= 0
+      ? 'اللهم اغفر لها وارحمها، وعافها واعف عنها، وأكرم نزلها ووسع مدخلها، واجعل قبرها روضة من رياض الجنة.'
+      : 'اللهم اغفر له وارحمه، وعافه واعف عنه، وأكرم نزله ووسع مدخله، واجعل قبره روضة من رياض الجنة.';
+  }
+  async function loadExtras(force) {
+    var key = 'hx_' + slug();
+    if (!force) {
+      try { var c = kcGet_(key); if (c && c.deaths) { X.deaths = c.deaths || []; X.adhkar = c.adhkar || []; X.news = c.news || ''; X.loaded = 1; } } catch (e) {}
+    }
+    try {
+      var res = await apiPost({ action: 'get_home_extras', f: slug() });
+      if (res && res.ok) {
+        X.deaths = Array.isArray(res.deaths) ? res.deaths : [];
+        X.adhkar = Array.isArray(res.adhkar) ? res.adhkar : [];
+        X.news = String(res.news || '');
+        X.loaded = 1;
+        try { kcPut_(key, { deaths: X.deaths, adhkar: X.adhkar, news: X.news }); } catch (e2) {}
+      }
+    } catch (e3) {}
+    renderHome_();
+    return X;
+  }
+  window.famExtrasReload_ = function () { return loadExtras(true); };
+
+  function deathsHtml_(limit) {
+    if (!X.deaths.length) return '';
+    var list = X.deaths.slice(0, limit || 3);
+    var today = X.deaths.filter(function (d) { return isAnniv(d.deathDate); });
+    var items = list.map(function (d) {
+      var badge = isAnniv(d.deathDate) ? '<span style="background:#fbf4e2;color:#8a6520;border-radius:99px;padding:2px 9px;font-size:11.5px;font-weight:900;margin-inline-start:8px">ذكرى اليوم</span>' : '';
+      return '<div style="border-top:1px dashed #e6ecea;padding-top:11px;margin-top:11px">' +
+        '<div style="font-size:15px;font-weight:900;color:#0a3c37">' + esc(deathLabel(d.gender)) + esc(d.fullName) + badge + '</div>' +
+        (d.prayer ? '<div style="font-size:13px;color:#4a5350;line-height:2;margin-top:3px">' + esc(d.prayer) + '</div>' : '') +
+        '<div style="font-size:11.5px;color:#8a6520;margin-top:5px">' + esc(arDate(d.deathDate)) + '</div></div>';
+    }).join('');
+    var todayLine = today.length ? '<div style="background:#fbf4e2;border:1px solid #e8d9a8;border-radius:12px;padding:8px 12px;margin-top:10px;font-size:12.5px;color:#8a6520;font-weight:800">اليوم ذكرى وفاة: ' + esc(today.map(function (d) { return d.fullName; }).join('، ')) + ' — ادعُ لهم.</div>' : '';
+    return '<div style="grid-column:1/-1;background:#fffdf7;border:1.5px solid #e6dcc2;border-radius:18px;padding:16px 18px;margin-bottom:14px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+      '<div style="font-size:16px;font-weight:900;color:#0a3c37">وفيات العيلة <span style="background:#eaf3f0;color:#0e4f48;border-radius:99px;padding:1px 8px;font-size:12px">' + X.deaths.length + '</span></div>' +
+      '<button type="button" onclick="__famX.toggleList()" class="btn btn-outline btn-sm" style="font-family:inherit">كل الوفيات</button></div>' +
+      todayLine + items + '<div id="famDeathsAll" style="display:none"></div></div>';
+  }
+  function adhkarHtml_() {
+    if (!X.adhkar.length) return '';
+    var a = X.adhkar[X.idx % X.adhkar.length];
+    return '<div style="grid-column:1/-1;background:linear-gradient(135deg,#0e4f48,#14675d);color:#fff;border-radius:18px;padding:16px 18px;margin-bottom:14px">' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">' +
+      '<div style="font-size:12.5px;font-weight:900;color:#f3d27a">ذكر اليوم</div>' +
+      '<div style="font-size:11.5px;color:rgba(255,255,255,.7)">' + (X.idx % X.adhkar.length + 1) + ' من ' + X.adhkar.length + '</div></div>' +
+      '<div style="font-size:16.5px;font-weight:800;line-height:2.1;margin-top:8px">«' + esc(a.text) + '»</div>' +
+      '<div style="font-size:12px;color:rgba(255,255,255,.75);margin-top:6px">' + esc(a.kind) + (a.source ? ' — ' + esc(a.source) : '') + '</div>' +
+      '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+      '<button type="button" onclick="__famX.remind()" style="border:0;border-radius:12px;padding:10px 16px;background:#f3d27a;color:#0f4a37;font-family:inherit;font-size:13.5px;font-weight:900;cursor:pointer">ذكّرني</button>' +
+      '<button type="button" onclick="__famX.next()" style="border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:10px 16px;background:rgba(255,255,255,.12);color:#fff;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer">ذكر تاني</button></div></div>';
+  }
+  function renderHome_() {
+    var hosts = ['familiesGrid', 'gateFamilies'].map(function (id) { return document.getElementById(id); }).filter(Boolean);
+    if (!hosts.length) return;
+    hosts.forEach(function (h) {
+      var old = document.getElementById('famXBlock');
+      if (old) old.remove();
+      var box = document.createElement('div');
+      box.id = 'famXBlock';
+      box.style.cssText = 'grid-column:1/-1;display:block';
+      box.innerHTML = deathsHtml_(3) + adhkarHtml_();
+      if (box.innerHTML) h.appendChild(box);
+    });
+  }
+  X.next = function () { X.idx++; renderHome_(); };
+  X.toggleList = function () {
+    var box = document.getElementById('famDeathsAll');
+    if (!box) return;
+    X.listOpen = !X.listOpen;
+    if (!X.listOpen) { box.style.display = 'none'; box.innerHTML = ''; return; }
+    box.innerHTML = X.deaths.map(function (d) {
+      return '<div style="border-top:1px dashed #e6ecea;padding-top:9px;margin-top:9px"><div style="font-size:14px;font-weight:900;color:#0a3c37">' + esc(deathLabel(d.gender)) + esc(d.fullName) + '</div>' +
+        (d.prayer ? '<div style="font-size:12.5px;color:#4a5350;line-height:1.9">' + esc(d.prayer) + '</div>' : '') +
+        '<div style="font-size:11.5px;color:#8a6520">' + esc(arDate(d.deathDate)) + '</div></div>';
+    }).join('');
+    box.style.display = 'block';
+  };
+  X.remind = function () {
+    try { localStorage.setItem('famDhikrRemind', String(Date.now())); } catch (e) {}
+    try { showToast('تمام — هنفكّرك بالذكر كل ما تفتح الموقع'); } catch (e) {}
+    try {
+      if (window.Notification && Notification.permission === 'granted') {
+        new Notification('ذكر اليوم', { body: (X.adhkar[X.idx % X.adhkar.length] || {}).text || '' });
+      } else if (window.Notification && Notification.permission !== 'denied') {
+        Notification.requestPermission();
+      }
+    } catch (e) {}
+  };
+  // ===== لوحة الأدمن =====
+  function adminCard_() {
+    if (!isAdmin) return;
+    var host = document.getElementById('view-admin');
+    if (!host || document.getElementById('famDeathsCard')) return;
+    var card = document.createElement('div');
+    card.className = 'card';
+    card.id = 'famDeathsCard';
+    card.innerHTML = '<h3 class="admin-card-title">الوفيات</h3>' +
+      '<div style="font-size:12.5px;color:var(--ink-3);line-height:1.9;margin:6px 0 10px">اختار العضو من الشجرة أو اكتب اسم من برّه الشجرة، والنوع بيتاخد من السجل أو تختاره بنفسك.</div>' +
+      '<div style="margin-bottom:10px"><button type="button" class="btn btn-primary btn-sm" onclick="__famX.addOpen()">+ إضافة وفاة</button></div>' +
+      '<div class="table-wrap" id="famDeathsTable"></div>' +
+      '<h3 class="admin-card-title" style="margin-top:18px">الأذكار والأحاديث</h3>' +
+      '<div style="margin-bottom:10px"><button type="button" class="btn btn-primary btn-sm" onclick="__famX.adhkarAdd()">+ إضافة ذكر</button></div>' +
+      '<div class="table-wrap" id="famAdhkarTable"></div>';
+    host.appendChild(card);
+    renderAdminTables_();
+  }
+  function renderAdminTables_() {
+    var t = document.getElementById('famDeathsTable');
+    if (t) {
+      t.innerHTML = X.deaths.length ? '<table><thead><tr><th>الاسم</th><th>النوع</th><th>التاريخ</th><th>إجراء</th></tr></thead><tbody>' +
+        X.deaths.map(function (d) {
+          return '<tr><td><b>' + esc(d.fullName) + '</b></td><td>' + esc(d.gender) + '</td><td>' + esc(arDate(d.deathDate)) + '</td>' +
+            '<td><button class="btn btn-outline btn-sm" onclick="__famX.editDeath(\'' + esc(d.id) + '\')">تعديل</button> <button class="btn btn-danger btn-sm" onclick="__famX.delDeath(\'' + esc(d.id) + '\')">حذف</button></td></tr>';
+        }).join('') + '</tbody></table>' : '<p style="color:var(--ink-2);margin:0">لسه مفيش وفيات مسجلة.</p>';
+    }
+    var a = document.getElementById('famAdhkarTable');
+    if (a) {
+      a.innerHTML = X.adhkar.length ? '<table><thead><tr><th>النص</th><th>النوع</th><th>المصدر</th><th>إجراء</th></tr></thead><tbody>' +
+        X.adhkar.map(function (x) {
+          return '<tr><td>' + esc(x.text) + '</td><td>' + esc(x.kind) + '</td><td>' + esc(x.source || '—') + '</td>' +
+            '<td><button class="btn btn-outline btn-sm" onclick="__famX.editAdhkar(\'' + esc(x.id) + '\')">تعديل</button> <button class="btn btn-danger btn-sm" onclick="__famX.delAdhkar(\'' + esc(x.id) + '\')">حذف</button></td></tr>';
+        }).join('') + '</tbody></table>' : '<p style="color:var(--ink-2);margin:0">لسه مفيش أذكار.</p>';
+    }
+  }
+  function memberById_(id) {
+    try { return (members || []).filter(function (m) { return String(m.id) === String(id); })[0] || null; } catch (e) { return null; }
+  }
+  function branchName_(m) {
+    if (!m) return '';
+    if (String(m.id) === 'ROOT') return String(m.fullName || '');
+    var parts = [], cur = m, guard = 0;
+    while (cur && guard++ < 25) {
+      var f = String(cur.fullName || '').trim().split(/\s+/)[0];
+      if (f) parts.push(f);
+      if (!cur.parentId || String(cur.parentId) === 'ROOT') break;
+      cur = memberById_(cur.parentId);
+    }
+    return parts.join(' ');
+  }
+  function modal_() {
+    var m = document.getElementById('famXModal');
+    if (m) return m;
+    m = document.createElement('div');
+    m.className = 'modal-backdrop';
+    m.id = 'famXModal';
+    m.style.display = 'none';
+    m.innerHTML = '<div class="modal" style="max-width:520px"><div class="modal-header"><h3 id="famXModalTitle" style="margin:0;color:var(--primary)"></h3><button class="close-btn" onclick="__famX.close()">×</button></div><div id="famXModalBody" style="padding:14px"></div></div>';
+    document.body.appendChild(m);
+    return m;
+  }
+  X.close = function () { var m = document.getElementById('famXModal'); if (m) m.style.display = 'none'; };
+  X.addOpen = function (id) { openDeathForm_(id || ''); };
+  X.editDeath = function (id) { openDeathForm_(id); };
+  function openDeathForm_(id) {
+    var d = id ? X.deaths.filter(function (x) { return String(x.id) === String(id); })[0] : null;
+    var free = d ? !String(d.memberId || '') : false;
+    var sel = d && d.memberId ? { id: d.memberId, name: d.fullName, gender: d.gender } : null;
+    window.__dxSel = sel;
+    window.__dxFree = free;
+    window.__dxGender = d ? d.gender : 'ذكر';
+    window.__dxEdit = d ? d.id : '';
+    var m = modal_();
+    document.getElementById('famXModalTitle').textContent = d ? 'تعديل وفاة' : 'إضافة وفاة';
+    document.getElementById('famXModalBody').innerHTML =
+      '<div style="display:flex;gap:8px;margin-bottom:10px"><button type="button" id="dxTabTree" class="btn btn-sm ' + (free ? 'btn-outline' : 'btn-primary') + '" onclick="__famX.tab(false)">من الشجرة</button>' +
+      '<button type="button" id="dxTabFree" class="btn btn-sm ' + (free ? 'btn-primary' : 'btn-outline') + '" onclick="__famX.tab(true)">اسم من برّه</button></div>' +
+      '<div id="dxTreeBox" style="display:' + (free ? 'none' : 'block') + '"><label class="form-label" style="font-size:12.5px;font-weight:900;color:#0a3c37">اختار العضو</label>' +
+      '<input id="dxSearch" class="form-control" placeholder="ابحث بالاسم…" oninput="__famX.search(this.value)" value="' + esc(sel ? sel.name : '') + '">' +
+      '<div id="dxResults" style="max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin-top:6px"></div></div>' +
+      '<div id="dxFreeBox" style="display:' + (free ? 'block' : 'none') + '"><label class="form-label" style="font-size:12.5px;font-weight:900;color:#0a3c37">الاسم الكامل</label>' +
+      '<input id="dxFreeName" class="form-control" placeholder="مثال: الحاج فلان الفلاني" value="' + esc(free && d ? d.fullName : '') + '"></div>' +
+      '<div style="display:flex;gap:10px;margin-top:12px"><div style="flex:1"><label class="form-label" style="font-size:12.5px;font-weight:900;color:#0a3c37">تاريخ الوفاة</label>' +
+      '<input id="dxDate" type="date" class="form-control" value="' + esc(d ? d.deathDate : '') + '"></div>' +
+      '<div style="width:150px"><label class="form-label" style="font-size:12.5px;font-weight:900;color:#0a3c37">النوع</label><div id="dxGenderBox" style="padding-top:9px"></div></div></div>' +
+      '<div style="margin-top:12px"><label class="form-label" style="font-size:12.5px;font-weight:900;color:#0a3c37">نص الدعاء</label>' +
+      '<textarea id="dxPrayer" class="form-control" rows="3">' + esc(d ? d.prayer : defaultPrayer(window.__dxGender)) + '</textarea></div>' +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn btn-primary" onclick="__famX.save()">حفظ</button>' +
+      '<button type="button" class="btn btn-outline" onclick="__famX.close()">إلغاء</button><span id="dxMsg" style="font-size:12.5px;color:var(--ink-3);align-self:center"></span></div>';
+    m.style.display = 'flex';
+    paintGender_();
+    if (!free) X.search(sel ? sel.name : '');
+  }
+  function paintGender_() {
+    var box = document.getElementById('dxGenderBox');
+    if (!box) return;
+    var g = window.__dxGender || 'ذكر';
+    var fromTree = !window.__dxFree;
+    if (fromTree) {
+      box.innerHTML = '<span style="background:#eaf3f0;color:#0e4f48;border-radius:99px;padding:4px 10px;font-size:12.5px;font-weight:900">' + esc(g) + '</span> <span style="font-size:11px;color:#4a5350">من السجل</span>';
+    } else {
+      box.innerHTML = '<button type="button" class="btn btn-sm ' + (g === 'ذكر' ? 'btn-primary' : 'btn-outline') + '" onclick="__famX.setG(\'ذكر\')">ذكر</button> ' +
+        '<button type="button" class="btn btn-sm ' + (g === 'أنثى' ? 'btn-primary' : 'btn-outline') + '" onclick="__famX.setG(\'أنثى\')">أنثى</button>';
+    }
+  }
+  X.setG = function (g) { window.__dxGender = g; paintGender_(); var p = document.getElementById('dxPrayer'); if (p && !p.value.trim()) p.value = defaultPrayer(g); };
+  X.tab = function (free) {
+    window.__dxFree = !!free;
+    document.getElementById('dxTreeBox').style.display = free ? 'none' : 'block';
+    document.getElementById('dxFreeBox').style.display = free ? 'block' : 'none';
+    document.getElementById('dxTabTree').className = 'btn btn-sm ' + (free ? 'btn-outline' : 'btn-primary');
+    document.getElementById('dxTabFree').className = 'btn btn-sm ' + (free ? 'btn-primary' : 'btn-outline');
+    if (free) { window.__dxSel = null; paintGender_(); }
+  };
+  X.search = function (q) {
+    var box = document.getElementById('dxResults');
+    if (!box) return;
+    var s = String(q || '').trim();
+    var list = [];
+    try {
+      list = (members || []).filter(function (m) { return m && m.id && String(m.id) !== 'ROOT' && (!s || String(m.fullName || '').indexOf(s) >= 0); }).slice(0, 30);
+    } catch (e) {}
+    box.innerHTML = list.length ? list.map(function (m) {
+      return '<div onclick="__famX.pick(\'' + esc(m.id) + '\')" style="padding:9px 11px;border-bottom:1px solid #f0f4f3;cursor:pointer;font-size:13.5px">' + esc(branchName_(m)) +
+        ' <span style="font-size:11.5px;color:#4a5350">— ' + esc(m.branch || '') + '</span></div>';
+    }).join('') : '<div style="padding:10px;font-size:12.5px;color:#4a5350">مفيش نتايج</div>';
+  };
+  X.pick = function (id) {
+    var m = memberById_(id);
+    if (!m) return;
+    window.__dxSel = { id: m.id, name: branchName_(m), gender: m.gender || 'ذكر' };
+    window.__dxGender = m.gender || 'ذكر';
+    var s = document.getElementById('dxSearch'); if (s) s.value = branchName_(m);
+    var p = document.getElementById('dxPrayer'); if (p) p.value = defaultPrayer(window.__dxGender);
+    paintGender_();
+    try { showToast('اتختار: ' + branchName_(m)); } catch (e) {}
+  };
+  X.save = async function () {
+    var msg = document.getElementById('dxMsg');
+    var free = !!window.__dxFree;
+    var sel = window.__dxSel;
+    var date = (document.getElementById('dxDate') || {}).value || '';
+    var prayer = (document.getElementById('dxPrayer') || {}).value || '';
+    var fullName = free ? ((document.getElementById('dxFreeName') || {}).value || '').trim() : (sel ? sel.name : '');
+    if (!free && !sel) { if (msg) msg.textContent = 'اختار العضو الأول'; return; }
+    if (!fullName) { if (msg) msg.textContent = 'اكتب الاسم'; return; }
+    if (!date) { if (msg) msg.textContent = 'اختار تاريخ الوفاة'; return; }
+    if (msg) msg.textContent = 'بنحفظ…';
+    var payload = { action: window.__dxEdit ? 'update_death' : 'add_death', token: adminToken, memberId: free ? '' : sel.id, fullName: fullName, gender: window.__dxGender, deathDate: date, prayer: prayer };
+    if (window.__dxEdit) payload.id = window.__dxEdit;
+    try {
+      var res = await apiPost(payload);
+      if (res && res.ok) { X.close(); await loadExtras(true); renderAdminTables_(); try { showToast('اتحفظ ✓'); } catch (e) {} }
+      else if (msg) msg.textContent = (res && res.error) || 'تعذر الحفظ';
+    } catch (e) { if (msg) msg.textContent = 'تعذر الاتصال بالسيرفر'; }
+  };
+  X.delDeath = async function (id) {
+    if (!confirm('تأكيد حذف الوفاة؟')) return;
+    try { var r = await apiPost({ action: 'delete_death', token: adminToken, id: id }); if (r && r.ok) { await loadExtras(true); renderAdminTables_(); } else { showToast((r && r.error) || 'تعذر الحذف'); } } catch (e) { showToast('تعذر الاتصال'); }
+  };
+  X.adhkarAdd = function () { openAdhkarForm_(''); };
+  X.editAdhkar = function (id) { openAdhkarForm_(id); };
+  function openAdhkarForm_(id) {
+    var x = id ? X.adhkar.filter(function (a) { return String(a.id) === String(id); })[0] : null;
+    var m = modal_();
+    document.getElementById('famXModalTitle').textContent = x ? 'تعديل ذكر' : 'إضافة ذكر';
+    document.getElementById('famXModalBody').innerHTML =
+      '<label class="form-label" style="font-size:12.5px;font-weight:900;color:#0a3c37">النص</label>' +
+      '<textarea id="axText" class="form-control" rows="3">' + esc(x ? x.text : '') + '</textarea>' +
+      '<div style="display:flex;gap:10px;margin-top:12px">' +
+      '<div style="flex:1"><label class="form-label" style="font-size:12.5px;font-weight:900;color:#0a3c37">النوع</label><select id="axKind" class="form-control"><option' + (x && x.kind === 'ذكر' ? ' selected' : '') + '>ذكر</option><option' + (x && x.kind === 'حديث' ? ' selected' : '') + '>حديث</option></select></div>' +
+      '<div style="flex:1"><label class="form-label" style="font-size:12.5px;font-weight:900;color:#0a3c37">المصدر</label><input id="axSrc" class="form-control" value="' + esc(x ? x.source : '') + '"></div></div>' +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="btn btn-primary" onclick="__famX.saveAdhkar(\'' + esc(id || '') + '\')">حفظ</button>' +
+      '<button type="button" class="btn btn-outline" onclick="__famX.close()">إلغاء</button><span id="axMsg" style="font-size:12.5px;color:var(--ink-3);align-self:center"></span></div>';
+    m.style.display = 'flex';
+  }
+  X.saveAdhkar = async function (id) {
+    var text = ((document.getElementById('axText') || {}).value || '').trim();
+    var kind = (document.getElementById('axKind') || {}).value || 'ذكر';
+    var source = ((document.getElementById('axSrc') || {}).value || '').trim();
+    var msg = document.getElementById('axMsg');
+    if (!text) { if (msg) msg.textContent = 'اكتب النص'; return; }
+    var payload = { action: id ? 'update_adhkar' : 'add_adhkar', token: adminToken, text: text, kind: kind, source: source };
+    if (id) payload.id = id;
+    try {
+      var r = await apiPost(payload);
+      if (r && r.ok) { X.close(); await loadExtras(true); renderAdminTables_(); try { showToast('اتحفظ ✓'); } catch (e) {} }
+      else if (msg) msg.textContent = (r && r.error) || 'تعذر الحفظ';
+    } catch (e) { if (msg) msg.textContent = 'تعذر الاتصال'; }
+  };
+  X.delAdhkar = async function (id) {
+    if (!confirm('تأكيد حذف الذكر؟')) return;
+    try { var r = await apiPost({ action: 'delete_adhkar', token: adminToken, id: id }); if (r && r.ok) { await loadExtras(true); renderAdminTables_(); } else { showToast((r && r.error) || 'تعذر الحذف'); } } catch (e) { showToast('تعذر الاتصال'); }
+  };
+  // هوك على شاشة الأدمن
+  try {
+    var _sv = window.switchView;
+    window.switchView = function (name) {
+      var r = _sv.apply(this, arguments);
+      if (name === 'admin') { setTimeout(function () { try { adminCard_(); } catch (e) {} }, 60); }
+      return r;
+    };
+  } catch (e) {}
+  // هوك على تحميل العائلات
+  try {
+    var _rf = window.reloadFamilies;
+    window.reloadFamilies = function () {
+      var p = _rf.apply(this, arguments);
+      Promise.resolve(p).then(function () { setTimeout(function () { try { renderHome_(); } catch (e) {} }, 60); });
+      return p;
+    };
+  } catch (e) {}
+  setTimeout(function () { try { loadExtras(false); } catch (e) {} }, 1200);
+})();
+
+</script>
+</body>
 </html>
