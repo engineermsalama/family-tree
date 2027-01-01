@@ -4588,6 +4588,7 @@ var qrcode = function() {
       .map(x => x.m);
   }
   function switchView(name) {
+    if (name === 'admin' && !isAdmin) { try { showToast('لوحة التحكم للأدمن بس'); } catch (e) {} return; }
     if (guestMode && (name === 'submit' || name === 'admin')) { try { showToast('وضع الضيف للعرض فقط'); } catch (e) {} return; }
     if (name === 'submit') relGenderOpen = false;
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -5175,11 +5176,18 @@ var qrcode = function() {
     try { if (window.__mmOpen) window.__mmOpen(1); } catch (e) {}
   }
   window.__khalilOwnerUI = function () { try { renderOwnerControls_(); } catch (e) {} };
+  // v230: توكن اللوحة ميتقبلش من العميل إلا بعد تأكيد السيرفر إنه أدمن فعلاً
   window.__khalilMemberAdmin = function (t, nm) {
     if (!t) return;
-    adminToken = t; try { window.adminToken = t; } catch (e) {} isAdmin = true; window.viewerOwner = true; try { renderOwnerControls_(); } catch (e) {} adminRole = "super"; adminName = nm || ""; adminBranch = ""; adminLoginAt = Date.now();
-    try { saveAdminSession_(); } catch (e) {}
-    try { switchView("admin"); loadAdminDataFromCloud(); } catch (e) {}
+    Promise.resolve(apiPost({ action: 'get_admin_data', token: t })).then(function (res) {
+      if (!(res && res.ok)) { try { showToast('مفيش صلاحية لوحة التحكم'); } catch (e) {} return; }
+      adminToken = t; try { window.adminToken = t; } catch (e) {}
+      isAdmin = true; window.viewerOwner = true;
+      try { renderOwnerControls_(); } catch (e) {}
+      adminRole = "super"; adminName = nm || ""; adminBranch = ""; adminLoginAt = Date.now();
+      try { saveAdminSession_(); } catch (e) {}
+      try { switchView("admin"); loadAdminDataFromCloud(); } catch (e) {}
+    }).catch(function () {});
   };
   async function openRolesTab() {
     try {
@@ -8695,7 +8703,13 @@ function famBannerHtml_(f) {
     if (pendingCreatedFamily && pendingCreatedFamily.family) { const _u = familyUrl_(pendingCreatedFamily.family.slug); try { navTop_(_u); } catch (e) { try { location.href = _u; } catch (e2) {} } }
   }
 
-  function adminSessionKey_() { return 'khalil_admin_' + familySlug_(); }
+  // v230: جلسة الأدمن مربوطة بحساب العضو الحالي — مش بتتنقل لحساب تاني على نفس الجهاز
+  function adminSessionKey_() {
+    var mt = ''; try { mt = String(localStorage.getItem('khalil_member_token') || ''); } catch (e) {}
+    var tag = '';
+    for (var i = 0; i < mt.length; i++) { tag = (tag + (mt.charCodeAt(i) % 97)).slice(-10); }
+    return 'khalil_admin_' + familySlug_() + (tag ? ('_' + tag) : '');
+  }
   function saveAdminSession_() {
     try {
       sessionStorage.setItem(adminSessionKey_(), JSON.stringify({ token: adminToken, role: adminRole, branch: adminBranch, name: adminName, at: Date.now() }));
@@ -8709,11 +8723,16 @@ function famBannerHtml_(f) {
       if (!s || !s.token) return;
       if (Date.now() - Number(s.at || 0) > 6 * 3600 * 1000) { sessionStorage.removeItem(adminSessionKey_()); return; }
       adminToken = s.token;
-      isAdmin = true;
       adminRole = s.role || 'super';
       adminBranch = s.branch || '';
       adminName = s.name || '';
       adminLoginAt = Number(s.at || Date.now());
+      // v230: مانع تسريب الجلسة — السيرفر لازم يأكد إن التوكن أدمن فعلاً قبل ما اللوحة تظهر
+      Promise.resolve(apiPost({ action: 'get_admin_data', token: s.token })).then(function (res) {
+        if (res && res.ok) { isAdmin = true; try { renderOwnerControls_(); } catch (e) {} return; }
+        adminToken = ''; isAdmin = false; adminRole = null;
+        try { sessionStorage.removeItem(adminSessionKey_()); } catch (e2) {}
+      }).catch(function () { adminToken = ''; isAdmin = false; });
     } catch (e) {}
   }
 
