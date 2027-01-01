@@ -4072,10 +4072,37 @@ var qrcode = function() {
     }).finally(function () { clearTimeout(timer); });
   }
 
+  /* === v231: كاش محلي للقراءة السريعة (مربوط بالحساب، ومفيهوش بيانات حساسة) === */
+  function kcTag_() {
+    var mt = ''; try { mt = String(localStorage.getItem('khalil_member_token') || ''); } catch (e) {}
+    var tag = ''; for (var i = 0; i < mt.length; i++) { tag = (tag + (mt.charCodeAt(i) % 97)).slice(-10); }
+    return tag || 'anon';
+  }
+  function kcKey_(n) { return 'kc_' + n + '_' + familySlug_() + '_' + kcTag_(); }
+  function kcGet_(n) { try { var raw = localStorage.getItem(kcKey_(n)); if (!raw) return null; var o = JSON.parse(raw); if (!o || !o.t) return null; if (Date.now() - o.t > 86400000) { localStorage.removeItem(kcKey_(n)); return null; } return o.v; } catch (e) { return null; } }
+  function kcPut_(n, v) { try { localStorage.setItem(kcKey_(n), JSON.stringify({ t: Date.now(), v: v })); } catch (e) {} }
+  function kcClearAll_() { try { var ks = []; for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf('kc_') === 0) ks.push(k); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {} }
+  // ممنوع تخزين موبايل/إيميل/رقم قومي في الكاش
+  function kcSanitize_(d) {
+    try {
+      if (!d || !Array.isArray(d.members)) return d;
+      var c = JSON.parse(JSON.stringify(d));
+      c.members = c.members.map(function (m) {
+        var o = {}; for (var k in m) { if (Object.prototype.hasOwnProperty.call(m, k)) o[k] = m[k]; }
+        delete o.phone; delete o.email; delete o.nationalIdHash; delete o.submitterPhone; delete o.nationalId; delete o.phone2;
+        return o;
+      });
+      delete c.contacts; delete c.adminPhone; delete c.adminEmail;
+      return c;
+    } catch (e) { return d; }
+  }
+
   async function loadFromCloud() {
     if (!isCloudEnabled()) return;
     try {
-      let data = window.__bootData_ || null; window.__bootData_ = null; if (window.__needGate_) { window.__needGate_ = false; hideFamilyLoading_(); showFamilyGate_(""); return; } if (!data) { data = await apiPost({ action: 'load' }); } if (data && data.needFamilyPass) { hideFamilyLoading_(); showFamilyGate_(""); return; } if (data && data.ok === false && data.error) { showFamilyError_(data.error); return; }
+      let data = window.__bootData_ || null; window.__bootData_ = null; if (window.__needGate_) { window.__needGate_ = false; hideFamilyLoading_(); showFamilyGate_(""); return; } var _kc = null; try { _kc = kcGet_('load'); } catch (e0) {}
+      if (!data) { if (_kc && _kc.ok && Array.isArray(_kc.members) && _kc.members.length) { data = _kc; window.__kcStale_ = 1; } else { data = await apiPost({ action: 'load' }); try { if (data && data.ok && Array.isArray(data.members)) kcPut_('load', kcSanitize_(data)); } catch (e1) {} } }
+      if (window.__kcStale_) { window.__kcStale_ = 0; try { apiPost({ action: 'load' }).then(function (fr) { if (fr && fr.ok && Array.isArray(fr.members)) { var _was = (window.members && window.members.length) || 0; try { kcPut_('load', kcSanitize_(fr)); } catch (e2) {} var _now = fr.members.length; if (_was && _now !== _was) { try { showToast('فيه تحديث جديد في البيانات — اعمل ريفريش'); } catch (e3) {} } } }).catch(function () {}); } catch (e4) {} } if (data && data.needFamilyPass) { hideFamilyLoading_(); showFamilyGate_(""); return; } if (data && data.ok === false && data.error) { showFamilyError_(data.error); return; }
       if (data && typeof data.viewerOwner === "boolean") { window.viewerOwner = data.viewerOwner; try { renderOwnerControls_(); } catch (e) {} try { reloadFamilies(); } catch (e) {}
         if (data.viewerOwner) { try { await ensureOwnerAdmin_(); } catch (e) {} }
       }
@@ -5323,6 +5350,7 @@ var qrcode = function() {
     logoutAdmin();
   }
   function logoutAdmin() {
+    try { kcClearAll_(); } catch (e0) {}
     if (isCloudEnabled() && adminToken) {
       apiPost({ action: 'logout', token: adminToken }).catch(() => {});
     }
@@ -8563,8 +8591,11 @@ function famBannerHtml_(f) {
     hosts.forEach(function (h) { h.innerHTML = '<div class="invite-hint">بنجيب قايمة العائلات…</div>'; });
     let list = [];
     try {
+      var _fc = null; try { _fc = kcGet_('families'); } catch (e0) {}
+      if (_fc && Array.isArray(_fc) && _fc.length) { list = _fc; }
       const res = await apiPost({ action: 'list_families', f: 'khalil' });
       if (res && res.ok && Array.isArray(res.families)) list = res.families;
+      try { if (list && list.length) kcPut_('families', list); } catch (e9) {}
     } catch (e) {}
     if (!list.length) { list = []; }
     var _ownerView = (window.OWNER_ONLY_NEW_FAMILY === false) || (window.viewerOwner === true);
@@ -9115,7 +9146,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     try { if (_famSlug && _famSlug !== "khalil") { var _u=(typeof STATIC_HOST==="string"&&STATIC_HOST==="1")?(location.origin+location.pathname):((typeof API_URL==="string"&&API_URL)?API_URL.split("?")[0]:location.pathname); location.href=_u+"?f="+encodeURIComponent(_famSlug); return; } } catch(e) {}
     goHome_();
   }
-  window.__mmLogout = function(){ try{ logout(); }catch(e){} };
+  window.__mmLogout = function(){ try{ kcClearAll_(); }catch(e0){} try{ logout(); }catch(e){} };
   async function logoutAll(){
     var ok=false;
     try{ var r=await api({action:"member_logout_all",token:tok()}); ok=!!(r&&r.ok); }catch(e){}
