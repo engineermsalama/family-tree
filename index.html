@@ -9644,13 +9644,20 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
   function memberById_(id) {
     try { return (members || []).filter(function (m) { return String(m.id) === String(id); })[0] || null; } catch (e) { return null; }
   }
+  function normName_(s) {
+    return String(s || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
+  }
+  // الاسم المعروض = من الشخص لحد رأس الفرع شامل وبس (أول ما نلاقي اسم الفرع نقف)
   function branchName_(m) {
     if (!m) return '';
     if (String(m.id) === 'ROOT') return String(m.fullName || '');
+    var branch = String(m.branch || '').trim();
+    var target = (branch && branch !== 'الكل') ? normName_(branch) : '';
     var parts = [], cur = m, guard = 0;
     while (cur && guard++ < 25) {
       var f = String(cur.fullName || '').trim().split(/\s+/)[0];
       if (f) parts.push(f);
+      if (target && normName_(f) === target) break;
       if (!cur.parentId || String(cur.parentId) === 'ROOT') break;
       cur = memberById_(cur.parentId);
     }
