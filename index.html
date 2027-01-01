@@ -8415,7 +8415,7 @@ var qrcode = function() {
     const addNew = _ownerView ? ('<button type="button" class="family-add" onclick="openNewFamilyPage()">' +
       '<span class="fa-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg></span>' +
       '<span class="fc-body"><span class="fa-name">أضف عيلة جديدة</span><span class="fa-meta">اعمل شجرة عائلتك في دقيقتين</span></span></button>') : '';
-    const addCard = addMine + addNew;
+    const addCard = addNew;
     const html = (list.length ? list.map(function (f) {
       return famBannerHtml_(f);
     }).join('') : '<div class="invite-hint">لسه مفيش عائلات مسجلة.</div>') + addCard;
