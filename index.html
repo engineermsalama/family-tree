@@ -4404,7 +4404,7 @@ var qrcode = function() {
   let adminRole = null; // 'super' | 'branch'
   let adminBranch = null; // 'الكل' | branch id
   let adminName = null;
-  let displayMode = (safeGet('khalil_mode_v9', 'list') === 'drill') ? 'drill' : 'list';
+  let displayMode = (function () { var m = safeGet('khalil_mode_v9', ''); return (m === 'list' || m === 'chart' || m === 'drill') ? m : 'chart'; })();
   let currentDrillParentId = 'ROOT';
   let expandedNodes = new Set(['ROOT', 'B-1']);
   let highlightedPath = new Set();
