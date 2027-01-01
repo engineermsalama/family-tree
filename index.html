@@ -9477,8 +9477,24 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
   window.__famX = X;
   function slug() { try { return familySlug_() || 'khalil'; } catch (e) { return 'khalil'; } }
   function esc(s) { try { return escapeHtml(String(s == null ? '' : s)); } catch (e) { return String(s == null ? '' : s); } }
+  function dateStr_(v) {
+    if (v === null || v === undefined) return '';
+    try {
+      if (typeof v === 'object' && typeof v.getFullYear === 'function') {
+        var d0 = v;
+        return d0.getFullYear() + '-' + ('0' + (d0.getMonth() + 1)).slice(-2) + '-' + ('0' + d0.getDate()).slice(-2);
+      }
+      var s0 = String(v).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s0)) return s0;
+      if (/^\d{4}-\d{2}-\d{2}T/.test(s0)) return s0.slice(0, 10);
+      var d1 = new Date(s0);
+      if (!isNaN(d1.getTime())) return d1.getFullYear() + '-' + ('0' + (d1.getMonth() + 1)).slice(-2) + '-' + ('0' + d1.getDate()).slice(-2);
+      return s0;
+    } catch (e) { return String(v || ''); }
+  }
   function arDate(s) {
     try {
+      s = dateStr_(s);
       var p = String(s || '').split('-');
       if (p.length !== 3) return String(s || '');
       var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
@@ -9487,6 +9503,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
   }
   function isAnniv(s) {
     try {
+      s = dateStr_(s);
       var p = String(s || '').split('-');
       if (p.length !== 3) return false;
       var n = new Date();
@@ -9515,6 +9532,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
       }
     } catch (e3) {}
     renderHome_();
+    try { if (document.getElementById('famDeathsCard')) renderAdminTables_(); } catch (e) {}
     return X;
   }
   window.famExtrasReload_ = function () { return loadExtras(true); };
@@ -9736,7 +9754,7 @@ if (String(SUPER_MODE || "") === "1") { setTimeout(function(){ try { superOpen_(
     if (!fullName) { if (msg) msg.textContent = 'اكتب الاسم'; return; }
     if (!date) { if (msg) msg.textContent = 'اختار تاريخ الوفاة'; return; }
     if (msg) msg.textContent = 'بنحفظ…';
-    var payload = { action: window.__dxEdit ? 'update_death' : 'add_death', token: adminToken, memberId: free ? '' : sel.id, fullName: fullName, gender: window.__dxGender, deathDate: date, prayer: prayer };
+    var payload = { action: window.__dxEdit ? 'update_death' : 'add_death', token: adminToken, memberId: free ? '' : sel.id, fullName: fullName, gender: window.__dxGender, deathDate: dateStr_(date), prayer: prayer };
     if (window.__dxEdit) payload.id = window.__dxEdit;
     try {
       var res = await apiPost(payload);
